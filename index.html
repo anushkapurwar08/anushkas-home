@@ -21,7 +21,7 @@ html,body{height:100%;overflow:hidden;background:#8d86c4 url(assets/sky.jpg) cen
 <div id="veil" style="position:fixed;inset:0;background:#fbeabf;opacity:0;pointer-events:none"></div>
 <button class="btn" id="skip">Skip &rarr;</button>
 <button class="btn" id="replay" hidden>&#8635; Replay</button>
-<script src="water.js"></script>
+<script src="water.js?v=1224c"></script>
 <script>
 const $=id=>document.getElementById(id), stage=$('stage'), ctx=stage.getContext('2d');
 const AW=1672, AH=941, END=16;
@@ -130,6 +130,7 @@ function inked(img,colour){ // tint the arrow and give it a thin cream edge, as 
   const out=make(img.width+40,img.height+40), g=out.getContext('2d'), edge=dye('#fffaf0');
   for(let i=0;i<20;i++)g.drawImage(edge,20+Math.cos(i*Math.PI/10)*11,20+Math.sin(i*Math.PI/10)*11);
   g.drawImage(dye(colour),20,20); return out}
+let again=false; // has this person been here before?
 let settled=null, stream=null; // the finished painting, kept so it is not redrawn every frame, and its moving water
 function paintArt(t){
   if(done&&settled){a.drawImage(settled,0,0);if(stream)stream(a)}
@@ -141,7 +142,8 @@ function paintArt(t){
   if(done&&goAt===null){const p=.16+.1*Math.sin(performance.now()/450), g=a.createRadialGradient(DOOR.x,DOOR.y,10,DOOR.x,DOOR.y,110);
     g.addColorStop(0,`rgba(255,226,150,${p})`);g.addColorStop(1,'rgba(255,226,150,0)');a.fillStyle=g;a.fillRect(DOOR.x-110,DOOR.y-110,220,220)}
   // the curly arrow from inside the house, pointing at the mailbox
-  if(A.point&&done&&goAt===null){const [x,y,X,Y]=[1234,478,1292,568], ang=Math.atan2(Y-y,X-x), k=Math.hypot(X-x,Y-y)/602, n=calm?0:2.5+2.5*Math.sin(performance.now()/350);
+  // only for someone who has been here before, and never while the letter is on its way or open
+  if(A.point&&again&&done&&goAt===null&&post.read()&&!post.busy()){const [x,y,X,Y]=[1234,478,1292,568], ang=Math.atan2(Y-y,X-x), k=Math.hypot(X-x,Y-y)/602, n=calm?0:2.5+2.5*Math.sin(performance.now()/350);
     a.save();a.translate(x+Math.cos(ang)*n,y+Math.sin(ang)*n);a.rotate(ang);a.scale(k,k);a.rotate(-39.6*Math.PI/180);a.drawImage(A.point,-7-20,-45-20);a.restore()}
   // the wooden board: name, plus an arrow pointing at the path
   const sign=at(t,11.6,12.4);
@@ -229,7 +231,7 @@ let now=0, start=null, done=false, left=false, posted=false; // posted: the bird
 addEventListener('pageshow',()=>{goAt=null;left=false}); // coming back from inside the house
 function setDone(v){done=v;$('skip').hidden=v;$('replay').hidden=!v;if(v)try{localStorage.setItem('seenSkyIntro','1')}catch(e){}}
 function play(){note();post.close();posted=false;now=0;start=null;goAt=null;left=false;setDone(false)}
-$('skip').onclick=()=>{now=END;setDone(true)}; let replayed=false; $('replay').onclick=()=>{replayed=true;play()};
+$('skip').onclick=()=>{now=END;setDone(true)}; let replayed=false; $('replay').onclick=()=>{replayed=again=true;play()};
 addEventListener('comein',()=>{if(goAt===null){goAt=performance.now();$('replay').hidden=true}});
 const over=(e,x1,x2,y1,y2)=>{const d=artRect(), v=view(now,d.w/d.h), x=v.x+(e.clientX-d.x)/d.w*v.w, y=v.y+(e.clientY-d.y)/d.h*v.h;
   return done&&goAt===null&&x>x1&&x<x2&&y>y1&&y<y2};
@@ -250,7 +252,7 @@ addEventListener('resize',resize);
   }catch(e){document.body.insertAdjacentHTML('beforeend',`<p style="position:fixed;bottom:40%;width:100%;text-align:center">Missing picture: ${e.message||e}</p>`);return}
   resize();
   const seek=new URLSearchParams(location.search).get('t');
-  let seen=false;try{seen=!!localStorage.getItem('seenSkyIntro')}catch(e){}
+  let seen=false;try{seen=!!localStorage.getItem('seenSkyIntro')}catch(e){} again=seen;
   if(seek!==null){now=+seek}else if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){now=END;setDone(true)}
   requestAnimationFrame(function step(ts){
     if(seek===null&&!done){start??=ts;now=(ts-start)/1000;if(now>=END){now=END;setDone(true)}}
@@ -259,7 +261,7 @@ addEventListener('resize',resize);
   });
 })();
 </script>
-<script src="letter.js"></script>
-<script src="music.js"></script>
+<script src="letter.js?v=1224c"></script>
+<script src="music.js?v=1224c"></script>
 </body>
 </html>
