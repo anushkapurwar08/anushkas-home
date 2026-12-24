@@ -41,6 +41,9 @@ html,body{height:100%;overflow:hidden;background:#fbeabf}
 #big:not([hidden])~#mapbtn{display:none}
 #next{position:fixed;right:16px;top:52%;z-index:3;border:0;border-radius:99px;background:#d4587f;color:#fffaf0;font:400 clamp(18px,2.7vh,24px)/1 'Architects Daughter',cursive;padding:12px 20px;cursor:pointer;box-shadow:0 5px 14px rgba(80,50,20,.4);transition:transform .2s,background .2s}#next:hover,#next:focus-visible{background:#b9446a;transform:translateX(3px) scale(1.04);outline:none}
 @media (max-aspect-ratio:1/1){#next{top:auto;right:50%;bottom:max(2.4vh,env(safe-area-inset-bottom));transform:translateX(50%)}#next:hover,#next:focus-visible{transform:translateX(50%) scale(1.04)}}
+/* the plates sit on the table, so the kitchen caption stays below them */
+@media (min-aspect-ratio:1/1){body[data-room=kitchen]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:2.6vh!important;font-size:clamp(20px,4.1vh,44px)!important}}
+@media (max-aspect-ratio:1/1){body[data-room=kitchen]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:8.4vh!important;font-size:clamp(18px,5.3vw,34px)!important;line-height:1.22}}
 @media (min-aspect-ratio:1/1){body[data-room=balcony]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:5.5vh!important}}
 #big:not([hidden])~#next,#map.open~#next,#next:has(~#map.open),body:has(#bye) #next{display:none}
 #sub{z-index:5;transition:bottom .3s;text-wrap:balance}

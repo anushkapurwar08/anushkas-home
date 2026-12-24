@@ -9,6 +9,7 @@
   #bye canvas{flex:none;height:min(84vh,780px);margin-bottom:-1.5vh;filter:drop-shadow(0 10px 16px rgba(30,15,5,.45));animation:stroll 1.1s cubic-bezier(.2,.75,.3,1) backwards}@keyframes stroll{from{transform:translateX(-70vw)}}
   #bye .talk{align-self:center;text-align:center;color:#f6d365;font:italic 700 clamp(19px,3.6vh,34px)/1.3 'Courier Prime','Courier New',monospace;-webkit-text-stroke:.16em #2b1a0c;paint-order:stroke fill;text-shadow:.09em .09em 0 #2b1a0c;animation:byein .5s .9s ease-out backwards}
   #bye h2{font-size:clamp(40px,9vh,84px);line-height:1.1;margin:.12em 0 0}
+  #bye .stay{border:0;background:none;color:inherit;font:inherit;font-size:1.15em;text-shadow:inherit;-webkit-text-stroke:inherit;paint-order:inherit;cursor:pointer;padding:4px 10px}#bye .stay:hover,#bye .stay:focus-visible{color:#fff3b8;outline:none;text-decoration:underline;text-underline-offset:.2em}
   #bye .talk svg{display:block;width:clamp(74px,14vh,120px);margin:4px auto 6px;overflow:visible}
   #bye .links{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;-webkit-text-stroke:0;text-shadow:none}
   #bye .links a{background:#fffaf0;color:#a83a5e;border:2.5px solid #d4587f;border-radius:99px;font:400 clamp(20px,3.2vh,27px)/1 'Architects Daughter',cursive;padding:13px 28px;text-decoration:none;transition:transform .2s}#bye .links a:hover,#bye .links a:focus-visible{background:#d4587f;color:#fffaf0;transform:scale(1.05) rotate(-1.5deg);outline:none}
@@ -26,8 +27,8 @@
   const due=()=>all.every(r=>seen.has(r))&&get('saidBye')!=='1'&&!!frames&&!up;
   function wave(then){
     put('saidBye','1'); $('next').hidden=true; clearTimeout(timer); const back=document.activeElement;
-    const b=document.createElement('div'); b.id='bye'; b.setAttribute('role','dialog'); b.setAttribute('aria-label',"Thank you for coming in! Let's connect");
-    b.innerHTML=`<div class="talk"><p>Thank you for coming in!</p><h2>Let's connect</h2><svg viewBox="0 0 110 96" aria-hidden="true">${point(['#d4587f',[22,8,66,86]])}</svg><div class="links">${connectLinks()}</div></div><button class="shut" aria-label="Close">×</button>`;
+    const b=document.createElement('div'); b.id='bye'; b.setAttribute('role','dialog'); b.setAttribute('aria-label',"Thank you for coming in! Let's connect or keep exploring!");
+    b.innerHTML=`<div class="talk"><p>Thank you for coming in!</p><h2>Let's connect</h2><button class="stay">or keep exploring!</button><svg viewBox="0 0 110 96" aria-hidden="true">${point(['#d4587f',[22,8,66,86]])}</svg><div class="links">${connectLinks()}</div></div><button class="shut" aria-label="Close">×</button>`;
     const c=Object.assign(document.createElement('canvas'),{width:420,height:1024}), g=c.getContext('2d'); c.setAttribute('aria-hidden','true'); b.prepend(c);
     const beat=[0,1,0,1,0,1,0,0,0,0]; let n=0; const draw=()=>{g.clearRect(0,0,420,1024);g.drawImage(frames[beat[n++%beat.length]],0,0)}; draw(); const tick=still?0:setInterval(draw,290);
     const shut=()=>{if(up!==b)return; up=null; clearInterval(tick); removeEventListener('keydown',key,true); b.animate([{opacity:1},{opacity:0}],{duration:250,fill:'forwards'}); setTimeout(()=>b.remove(),250); back?.focus?.(); then?.()};
