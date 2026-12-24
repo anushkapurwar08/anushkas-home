@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anushka's Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Caveat:wght@700&family=Architects+Daughter&family=Caveat+Brush&family=Courier+Prime:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#fbeabf}
+#view{height:100%;overflow:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#view::-webkit-scrollbar,#view::-webkit-scrollbar{display:none}
+/* each painting fills the screen; narrower screens swipe sideways */
+#wall{position:relative;width:max(100vw,calc(100vh * 1672 / 941));aspect-ratio:1672/941;transition:transform .5s ease-in,opacity .5s ease-in;will-change:transform,opacity}
+#wall>svg{display:block;width:100%;height:100%}
+#wall.in{transform:scale(2.4);opacity:0}
+.spot{fill:#fff;fill-opacity:0;cursor:pointer;stroke:#fff6c9;stroke-width:5;stroke-opacity:0;transition:.25s}
+.spot:hover,.spot:focus-visible{fill-opacity:.1;stroke-opacity:.9;outline:none}
+.book{cursor:pointer;filter:drop-shadow(2px 2px 2px rgba(40,30,15,.45))}
+.book:hover{filter:drop-shadow(0 0 7px #fff3bf)}
+#sub{position:fixed;left:0;right:0;bottom:max(3vh,env(safe-area-inset-bottom));z-index:3;text-align:center;pointer-events:none;padding:0 12px;
+  font:italic 700 clamp(18px,3.5vh,36px)/1.3 'Courier Prime','Courier New',monospace;color:#f6d365;-webkit-text-stroke:.16em #2b1a0c;paint-order:stroke fill;text-shadow:.09em .09em 0 #2b1a0c;filter:blur(.35px) sepia(.15)}
+.btn{position:fixed;top:max(14px,env(safe-area-inset-top));z-index:3;border:0;background:#fffaf0ee;color:#3f2f55;font:700 21px 'Caveat',cursive;padding:5px 18px;border-radius:999px;cursor:pointer;text-decoration:none}
+#back{left:16px;font-family:'Architects Daughter',cursive;font-weight:400;font-size:18px;color:#4f3627}
+#mapbtn{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;z-index:3;width:clamp(92px,11vw,158px);padding:0;border:4px solid #fffaf0;border-radius:18px;background:#fbe6ab;cursor:pointer;box-shadow:0 5px 14px rgba(80,50,20,.35);transition:transform .2s}
+#mapbtn:hover,#mapbtn:focus-visible{transform:scale(1.06) rotate(-1deg);outline:none}
+#mapbtn img{display:block;width:100%;border-radius:14px}
+#mapbtn b{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);background:#fffaf0;color:#4f3627;font:400 16px/1.5 'Architects Daughter',cursive;padding:0 13px;border-radius:99px}
+#dot{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ff7a1f;border:3px solid #fff;box-shadow:0 0 0 3px #ff8a1f66;transition:left .8s,top .8s}
+#map{position:fixed;inset:0;z-index:3;display:none;align-items:center;justify-content:center;background:rgba(60,38,20,.5);cursor:pointer}
+#map.open{display:flex}
+#map svg{width:min(94vw,85vh);margin-bottom:7vh;border-radius:min(5vw,34px);box-shadow:0 20px 60px rgba(0,0,0,.5);animation:out .26s ease-out}
+#map text{font:400 34px 'Architects Daughter',cursive;fill:#4f3627;stroke:currentColor;stroke-width:.9;color:#4f3627;text-anchor:middle;dominant-baseline:central}
+#map .line{font-size:32px}
+#map .later text{fill:#a08a76}
+#map [data-go]{cursor:pointer;outline:none}
+#map .room{fill:#fff;fill-opacity:0;stroke:#ff8a1f;stroke-width:8;stroke-opacity:0;transition:.2s}
+#map [data-go]:hover .room,#map [data-go]:focus-visible .room{fill-opacity:.18;stroke-opacity:.8}
+#map .here text{fill:#c9501f;color:#c9501f}
+#here{pointer-events:none}#here circle:first-child{animation:glow 1s ease-in-out infinite alternate}
+#big:not([hidden])~#mapbtn{display:none}
+#next{position:fixed;right:16px;top:52%;z-index:3;border:0;border-radius:99px;background:#d4587f;color:#fffaf0;font:400 clamp(18px,2.7vh,24px)/1 'Architects Daughter',cursive;padding:12px 20px;cursor:pointer;box-shadow:0 5px 14px rgba(80,50,20,.4);transition:transform .2s,background .2s}#next:hover,#next:focus-visible{background:#b9446a;transform:translateX(3px) scale(1.04);outline:none}
+@media (max-aspect-ratio:1/1){#next{top:auto;right:50%;bottom:max(2.4vh,env(safe-area-inset-bottom));transform:translateX(50%)}#next:hover,#next:focus-visible{transform:translateX(50%) scale(1.04)}}
+@media (min-aspect-ratio:1/1){body[data-room=balcony]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:5.5vh!important}}
+#big:not([hidden])~#next,#map.open~#next,#next:has(~#map.open),body:has(#bye) #next{display:none}
+#sub{z-index:5;transition:bottom .3s;text-wrap:balance}
+/* in a room the caption sits higher and larger, with arrows leading from it; it steps down when something is open */
+@media (min-aspect-ratio:1/1){body:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:11vh;font-size:clamp(24px,5vh,52px)}}
+@media (max-aspect-ratio:1/1){body:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:11vh;font-size:clamp(21px,5.9vw,38px)}}
+.brain{cursor:pointer;outline:none}.brain text{font:400 27px/1 'Architects Daughter',cursive;fill:#fff3d6;stroke:#2b1512;stroke-width:5;stroke-linejoin:round;paint-order:stroke fill;text-anchor:middle;transition:fill .2s}.brain:hover text,.brain:focus-visible text{fill:#ffd27a}body[data-storm] .point{opacity:0}
+.brain .press{fill:#5a0d0d;opacity:0;transition:opacity .15s}.brain:active .press{opacity:.35}#night,#pals,#behind,#infront,#bubble,#dizzy,#ring{pointer-events:none}
+@media (min-aspect-ratio:1/1){body[data-room=study]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:8vh;font-size:clamp(22px,4.4vh,46px);padding:0 7vw}}
+@media (max-aspect-ratio:1/1){body[data-room=study]:not(:has(#big:not([hidden]),#map.open)) #sub{bottom:9vh;font-size:clamp(18px,5vw,32px)}}
+@media (max-aspect-ratio:1/1){body[data-room=vibes]:not(:has(#map.open)) #sub{bottom:1.5vh!important}}
+.dip{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 45%,#5b2b4a,#1f1430);opacity:0;pointer-events:none}
+.knob{cursor:pointer;outline:none}.knob text{font:400 27px/1 'Architects Daughter',cursive;fill:#fff8e6;stroke:#3a2418;stroke-width:5;stroke-linejoin:round;paint-order:stroke fill;text-anchor:middle}.knob:hover text,.knob:focus-visible text{fill:#ffd9c9}
+.num path{fill:#fffaf0;stroke-width:2.6;stroke-linecap:round}.num text{font:400 26px 'Architects Daughter',cursive;text-anchor:middle;stroke:none}
+.point{pointer-events:none}.point g{animation:nudge 1.1s ease-in-out infinite alternate}@keyframes nudge{to{transform:translate(var(--x),var(--y))}}
+@media (min-aspect-ratio:1/1){.point.tall,.only-tall{display:none}}@media (max-aspect-ratio:1/1){.point.wide,.only-wide{display:none}}
+@media (prefers-reduced-motion:reduce){.point g{animation:none}}
+#birds{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#birds div{position:absolute;left:0;top:0;opacity:0;will-change:transform}
+#birds i{display:block;height:min(36vh,52vw);aspect-ratio:543/420;overflow:hidden}
+#birds canvas{display:block;height:100%;animation:flap .44s steps(4) infinite}
+#birds div+div canvas{animation-delay:-.17s;animation-duration:.4s}
+@keyframes flap{to{transform:translateX(-100%)}}
+#big{position:fixed;inset:0;z-index:2;background:rgba(35,22,12,.72);display:flex;align-items:center;justify-content:center;cursor:pointer}
+#big>*{animation:out .28s ease-out;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+#big img{max-width:86vw;max-height:80vh}
+#big .poster{height:min(78vh,122vw);aspect-ratio:178/246}
+#big .job{display:flex;gap:26px;align-items:center;justify-content:center;max-width:94vw;box-shadow:none}
+#big .item{height:min(56vh,420px);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.tag{position:relative;width:min(490px,48vw);transform:rotate(1.2deg);transform-origin:50% 0;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}
+.tag .string{position:absolute;left:50%;top:-52px;width:70px;height:84px;margin-left:-35px;z-index:1;overflow:visible}
+.paper{background:#fff6e0;color:#4a3426;padding:62px 42px 26px;clip-path:polygon(15% 0,85% 0,100% 64px,100% 100%,0 100%,0 64px);font:400 clamp(15px,2.15vh,18px)/1.5 'Architects Daughter',cursive}
+.paper h2{font-size:1.6em;line-height:1.1;text-align:center}.paper h3{font-size:1.16em;line-height:1.1;color:#a8553d;text-align:center;margin:0 0 18px}
+.paper p{margin:0 0 13px;padding-left:1.45em;text-wrap:pretty;position:relative}
+.paper p::before{content:'';position:absolute;left:0;top:.3em;width:.9em;height:.9em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 21.5C8 15 10 9 12.3 2.6 14 9 16 15 19.4 21 14 17 8 13.5 2.4 9.8 9 9.6 15 9.4 21.8 8.7 16 13 10.500 17 4.300 21.800' fill='none' stroke='%23a8553d' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.paper p:nth-of-type(even)::before{transform:rotate(14deg)}.paper p:nth-of-type(3)::before{transform:rotate(-9deg)}
+.paper img{display:block;width:78%;height:42px;object-fit:cover;margin:0 auto 14px;border-radius:6px}.paper img.glance{mix-blend-mode:multiply}.paper img.shoffr{height:70px;object-position:50% 32%}.paper img.conquest{height:60px;mix-blend-mode:multiply}.paper img.pinch{width:78px;height:78px;margin:0 auto 12px;border-radius:12px}
+.label{font:700 12px/1.6 'Courier Prime','Courier New',monospace;display:flex;justify-content:space-between;align-items:center;gap:20px;border-top:1.5px dashed #d8bd94;margin-top:20px;padding-top:16px;white-space:nowrap}
+.label>div:first-child{display:flex;gap:6px 24px}.label b{display:block}
+.bars{flex:none;width:70px;height:34px;background:repeating-linear-gradient(90deg,#4a3426 0 2px,#0000 2px 5px,#4a3426 5px 6px,#0000 6px 8px,#4a3426 8px 12px,#0000 12px 14px)}
+.halo{fill:none;stroke:#ff8a1f;stroke-width:22;stroke-linejoin:round;filter:blur(5px);animation:glow 1.8s ease-in-out infinite alternate;pointer-events:none}
+.gift{fill:#fff;fill-opacity:0;cursor:pointer;outline:none}.gift:hover,.gift:focus-visible{fill-opacity:.12}
+.quote{font-family:'Baloo 2','Kohinoor Devanagari',sans-serif;font-weight:800;text-anchor:middle}
+.quote.hand{font-family:'Caveat',cursive;font-weight:700}
+.spread{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(90vw,112vh,1050px);aspect-ratio:1.42;margin-bottom:5vh;border-radius:16px;border:10px solid #7fa3cf;background:#fff8e7;cursor:default;color:#4a3426;font-family:'Caveat',cursive;font-weight:700}
+.spread section{position:relative;min-width:0;min-height:0;overflow:hidden;padding:5%;background:linear-gradient(90deg,#fff8e7 82%,#ecdcb8)}
+.spread section+section{background:linear-gradient(270deg,#fff8e7 82%,#ecdcb8)}
+.polaroid{position:absolute;width:57%;background:#fff;padding:3.4% 3.4% 2.5%;box-shadow:0 5px 14px rgba(70,45,20,.3)}
+.polaroid::before{content:'';position:absolute;left:32%;top:-4%;width:36%;height:9%;background:#cfe6d2cc;transform:rotate(-3deg)}
+.polaroid:first-child{left:6%;top:5%;transform:rotate(-5deg)}.polaroid:nth-child(2){right:6%;bottom:4%;transform:rotate(4deg)}
+.polaroid:nth-child(2)::before{background:#f6cfd3cc}
+#big .polaroid img,.polaroid video{display:block;width:100%;max-width:none;max-height:none;aspect-ratio:1/.86;object-fit:cover;background:linear-gradient(160deg,#dbe8f3,#f8e3cf)}
+.polaroid{cursor:zoom-in}#big .polaroid:only-child{left:15%;right:auto;top:17%;width:70%;transform:rotate(-2deg)}section+section .polaroid:only-child{transform:rotate(3deg)}
+.zoomed{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(35,22,12,.86);cursor:zoom-out;padding-bottom:7vh}
+#big .zoomed img,#big .zoomed video{max-width:88vw;max-height:72vh;height:72vh;width:auto;object-fit:contain;border:10px solid #fff;background:#fff}@media (max-aspect-ratio:1/1){#big .zoomed img,#big .zoomed video{height:auto;max-height:68vh}}
+.zoomed figcaption{font:700 30px/1.1 'Caveat',cursive;color:#fff8e7;text-align:center;padding:0 20px}
+.polaroid figcaption{padding-top:5%;text-align:center;font-size:clamp(15px,2.7vh,24px);line-height:1.1}
+
+.spread.poems{--crumple:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27700%27%20height%3D%27800%27%3E%3Cfilter%20id%3D%27c%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.009%20.011%27%20numOctaves%3D%275%27%20seed%3D%273%27%20result%3D%27n%27%2F%3E%3CfeDiffuseLighting%20in%3D%27n%27%20surfaceScale%3D%277%27%20diffuseConstant%3D%271.05%27%20lighting-color%3D%27%23fffaf0%27%3E%3CfeDistantLight%20azimuth%3D%2750%27%20elevation%3D%2762%27%2F%3E%3C%2FfeDiffuseLighting%3E%3C%2Ffilter%3E%3Crect%20width%3D%27700%27%20height%3D%27800%27%20filter%3D%27url%28%23c%29%27%2F%3E%3C%2Fsvg%3E");--crumple2:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27700%27%20height%3D%27800%27%3E%3Cfilter%20id%3D%27c%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.009%20.011%27%20numOctaves%3D%275%27%20seed%3D%2711%27%20result%3D%27n%27%2F%3E%3CfeDiffuseLighting%20in%3D%27n%27%20surfaceScale%3D%277%27%20diffuseConstant%3D%271.05%27%20lighting-color%3D%27%23fffaf0%27%3E%3CfeDistantLight%20azimuth%3D%2750%27%20elevation%3D%2762%27%2F%3E%3C%2FfeDiffuseLighting%3E%3C%2Ffilter%3E%3Crect%20width%3D%27700%27%20height%3D%27800%27%20filter%3D%27url%28%23c%29%27%2F%3E%3C%2Fsvg%3E")}
+.spread.poems section{container-type:size;box-shadow:inset 0 0 46px rgba(139,92,42,.42),inset 0 0 9px rgba(110,70,30,.35)}
+.spread.poems section:has(.poem){background:var(--crumple) center/100% 100%,linear-gradient(90deg,#d9c293,#f8ecd0 14%,#fbf1da 60%,#f1dfb8);background-blend-mode:multiply}
+.spread.poems section.art::after{content:'';position:absolute;inset:0;background:var(--crumple2) center/100% 100%;mix-blend-mode:multiply;opacity:.75;box-shadow:inset 0 0 40px rgba(90,60,30,.4);pointer-events:none}
+.pressed{position:absolute;pointer-events:none;overflow:visible;opacity:.86;filter:drop-shadow(1px 2px 1px rgba(90,60,30,.3))}.poem p,.poem small,.plate>*:not(.pressed){position:relative;z-index:1}
+#big .pressed{max-width:none;max-height:none;aspect-ratio:auto}.p-tl{width:15%;height:19%;left:0;top:0;transform:rotate(152deg)}.p-br{width:14%;height:18%;right:0;bottom:0;transform:rotate(-14deg)}.p-bl{width:23%;height:30%;left:1%;bottom:0;transform:rotate(12deg)}.p-tr{width:12%;height:15%;right:1%;top:0;transform:rotate(200deg)}
+.p-fold{width:9.5%;height:46%;left:45.4%;bottom:1%;z-index:2;transform:rotate(3deg)}
+.poem{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.poem p{font-size:3.9cqh;line-height:1.4}.poem span{display:block;text-wrap:balance}.poem small{position:absolute!important;bottom:3%;font-size:3cqh;color:#7d6248}
+.spread.poems section:has(.plate){background:var(--crumple2) center/100% 100%,linear-gradient(90deg,#e6d2a6,#f3e4c1 30%,#f0dfb9 80%,#cdb384);background-blend-mode:multiply}
+.spread.cover{grid-template-columns:1fr;width:min(45vw,56vh,525px);aspect-ratio:.71}.spread section.art{padding:0}
+.spread{perspective:2400px}.flip{position:absolute;z-index:3;left:50%;top:0;width:50%;height:100%;transform-origin:left;transform-style:preserve-3d;pointer-events:none}
+.flip section{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.flip:not(.whole) section:first-child{transform:rotateY(180deg)}
+.flip section::before{content:'';position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(60,35,15,.5),rgba(60,35,15,.12));opacity:0;animation:shade .68s ease-in-out}@keyframes shade{50%{opacity:1}}
+.flip.whole{left:0;width:100%;display:grid;grid-template:inherit}.flip.whole section{position:relative;inset:auto}
+.spread.opening{border-color:transparent;background:none;box-shadow:none!important}.spread.opening>section:first-child,.spread.opening>.turn,.spread.opening>.p-fold{visibility:hidden}#big .cover-art{display:block;width:100%;height:100%;aspect-ratio:auto}
+.plate{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5cqh}.plate h3{font:400 7.4cqh/1.05 'Caveat Brush','Caveat',cursive;color:#3d4f86;text-align:center}
+#big .plate .polaroid:only-child,#big .plate .polaroid{position:relative;left:auto;top:auto;right:auto;bottom:auto;width:50cqh;transform:rotate(-2deg)}#big .plate .polaroid img{aspect-ratio:.86}.plate figcaption:empty{padding-top:7%}
+.spread.menu{display:block;margin-bottom:6vh;border:0;border-radius:10px;overflow:hidden;background:none}
+#big .menu svg{display:block;width:100%;height:100%;aspect-ratio:auto}
+.menu a{text-decoration:underline;cursor:pointer}.menu a.name{text-decoration:none}.menu a:hover,.menu a:focus-visible{fill:#4f7a4c;outline:none}
+.laptop{width:min(92vw,118vh,980px);margin-bottom:6vh;box-shadow:none!important;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.screen{background:#fdfaf2;border:14px solid #b9c6e2;border-radius:18px 18px 6px 6px;padding:2.4vh 2% 1.4vh;text-align:center;font-family:'Courier Prime',monospace;color:#6d665b;box-shadow:0 0 0 2px #6f7da8,0 20px 50px rgba(0,0,0,.45)}
+.screen h2{font-size:clamp(19px,3.4vh,30px)}.screen h3{font-size:clamp(15px,2.4vh,21px);font-weight:400;margin-bottom:1vh}.screen p{font-size:14px;opacity:.8}.screen canvas{display:block;width:100%;outline:none}
+.deck{height:22px;margin:0 -3.5%;background:linear-gradient(#dbe3f2,#a3b2d6);border-radius:3px 3px 16px 16px;box-shadow:0 0 0 2px #6f7da8;position:relative}.deck::after{content:'';position:absolute;left:42%;width:16%;height:8px;background:#8c9cc6;border-radius:0 0 8px 8px}
+@media (max-aspect-ratio:1/1){.laptop{width:86vw}.screen{border-width:9px}}
+.turn{position:absolute;bottom:-52px;border:0;border-radius:99px;background:#fffaf0;color:#3f2f55;font:700 26px 'Caveat',cursive;padding:0 20px;cursor:pointer}.prev{left:0}.next{right:0}
+@media (max-aspect-ratio:1/1){.spread{grid-template-columns:1fr;grid-template-rows:1fr 1fr;width:min(88vw,50vh);aspect-ratio:.7;margin-bottom:9vh}.spread section{background:linear-gradient(#fff8e7 86%,#ecdcb8)}.spread section+section{background:linear-gradient(0deg,#fff8e7 86%,#ecdcb8)}.polaroid{width:46%}#big .polaroid:only-child{left:22%;top:7%;width:56%}#big .polaroid:not(:only-child) figcaption{font-size:17px}#big .polaroid:first-child:not(:only-child) figcaption{padding-right:16%}.spread.one{grid-template-rows:1fr;width:min(88vw,41vh);aspect-ratio:.68;margin-bottom:15vh}.spread.one .poem p{font-size:3.7cqh}}
+@keyframes glow{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.halo{animation:none}}
+@media (max-width:1000px){.bars{display:none}}
+@media (max-width:767px){#big .job{flex-direction:column;gap:14px;margin-top:44px}#big .item{height:17vh}.tag{width:90vw}.tag .string{top:-30px;height:62px}.paper{padding:46px 24px 18px;font-size:14.5px;line-height:1.45;clip-path:polygon(15% 0,85% 0,100% 48px,100% 100%,0 100%,0 48px)}.paper h3{font-size:1.06em;margin-bottom:13px}.paper p{margin-bottom:10px}.paper img{margin-bottom:11px}.paper img.conquest{height:52px}.label{font-size:10.5px;margin-top:14px;padding-top:12px;gap:10px}.label>div:first-child{flex:1;justify-content:space-between}}
+@media (max-width:767px) and (max-height:770px){#big .item{height:12vh}.paper{padding:38px 22px 12px;font-size:13.5px;line-height:1.38}.paper h3{margin-bottom:9px}.paper p{margin-bottom:7px}.paper img{margin-bottom:7px}.paper img.conquest{height:42px}.paper img.pinch{width:54px;height:54px;margin-bottom:7px}.paper img.shoffr{height:50px}.label{margin-top:10px;padding-top:9px}}
+[hidden]{display:none!important}
+@keyframes out{from{transform:scale(.35);opacity:0}}
+</style>
+</head>
+<body>
+<div id="view"><div id="wall"></div></div>
+<p id="sub" aria-live="polite"></p>
+<button class="btn" id="back"></button>
+<div id="big" hidden></div>
+<button id="mapbtn" aria-label="Open the map" aria-controls="map" aria-expanded="false"><img src="assets/ap-map.webp" alt=""><span id="dot"></span><b>Map</b></button>
+<button id="next" hidden></button>
+<nav id="map" aria-label="Map of the house"></nav>
+<div id="birds" aria-hidden="true"></div>
+<script>
+const $=id=>document.getElementById(id), view=$('view'), wall=$('wall'), big=$('big'), sub=$('sub');
+const svg=body=>`<svg viewBox="0 0 1672 941" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+// her hand-drawn arrows: [from x,y, to x,y, loop the other way?, 'wide' or 'tall' screens only]
+const point=([colour,...list])=>`<defs><filter id="inked" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feFlood flood-color="${colour}"/><feComposite in2="SourceAlpha" operator="in" result="rose"/><feMorphology in="SourceAlpha" operator="dilate" radius="1.9"/><feGaussianBlur stdDeviation=".7" result="o"/><feFlood flood-color="#fffaf0"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="rose"/></feMerge></filter></defs>
+  ${list.map(([x,y,X,Y,flip,on='',tag],i)=>{const a=Math.atan2(Y-y,X-x), k=Math.hypot(X-x,Y-y)/602; return `<g class="point ${on}" filter="url(#inked)"><g style="--x:${(Math.cos(a)*5).toFixed(1)}px;--y:${(Math.sin(a)*5).toFixed(1)}px;animation-delay:${i*-.5}s"><image href="assets/arrow.png" width="479" height="436" transform="translate(${x} ${y}) rotate(${a*180/Math.PI}) scale(${k} ${flip?-k:k}) rotate(-39.6) translate(-7 -45)"/></g></g>${tag?`<g class="point num ${on}" transform="translate(${tag[0]} ${tag[1]}) rotate(${i%2?5:-6})"><path d="M-3-17C-15-17-19-7-17 2-15 14-4 18 6 16 17 13 20 3 17-7 14-16 4-20-6-16" stroke="${colour}"/><text y="9" fill="${colour}">${tag[2]}</text></g>`:''}`}).join('')}`;
+const arrows={ // first the room's own colour, then each arrow: all about the same small size, in a clear spot beside its thing
+  library:['#3d62a8',[704,398,808,436]],
+  study:['#8458b3',[330,562,382,462,true,'',[312,578,1]],[462,112,520,206,false,'',[442,104,3]],[630,464,688,558,false,'',[608,460,2]],[1050,460,988,528,true,'',[1074,458,4]],[925,452,874,502,true,'',[945,448,5]]], // last: a number, and where it sits
+  balcony:['#d4587f',[668,812,740,742,true,'wide'],[750,808,796,746,true,'tall'],[1112,470,1062,576,true],[782,318,842,384]],
+  vibes:['#d2403a',[744,548,802,624]],
+  kitchen:['#b52f31',[762,258,820,360]]
+};
+const picture=src=>`<image href="${src}" width="1672" height="941"/>`;
+const spot=(go,label,x,y,w,h)=>`<rect class="spot" data-go="${go}" tabindex="0" role="button" aria-label="${label}" x="${x}" y="${y}" width="${w}" height="${h}" rx="40"/>`;
+// where each cover stands on the library shelves: x, y, width, height of the blank book in the painting
+const books=[
+  ['shattered-lands.webp','Shattered Lands',309,254,76,97],
+  ['deep-work.webp','Deep Work',685,253,79,98],
+  ['the-one-thing.webp','The One Thing',1226,253,79,98],
+  ['cant-hurt-me.webp',"Can't Hurt Me",343,386,77,96],
+  ['subtle-art.webp','The Subtle Art of Not Giving a F*ck',1177,386,78,96],
+  ['handmaids-tale.webp',"The Handmaid's Tale",290,511,91,99],
+  ['ai-thinking-humans.webp','Artificial Intelligence: A Guide for Thinking Humans',878,511,79,98],
+  ['no-rules-rules.webp','No Rules Rules',1238,510,80,100],
+  ['the-bell-jar.png','The Bell Jar by Sylvia Plath',579,510,60,96],
+  ['ariel.png','Ariel by Sylvia Plath',921,253,63,98]
+];
+let shelf='assets/ap-library.webp';
+// cover the painted blanks with the shelf colour (plus one spare blank with books), so covers keep their true shape
+const art=new Image();
+art.onload=()=>{
+  const c=Object.assign(document.createElement('canvas'),{width:1672,height:941}), g=c.getContext('2d');
+  g.drawImage(art,0,0,1672,941);
+  g.drawImage(art,614,377,84,106,815,377,84,106);
+  for(const [,,x,y,w,h] of books){const p=g.getImageData(x+w/2,y-6,1,1).data;g.fillStyle=`rgb(${p[0]},${p[1]},${p[2]})`;g.fillRect(x-2,y-2,w+4,h+2)}
+  shelf=c.toDataURL();
+  if(room==='library')show('library');
+};
+art.src=shelf;
+
+// souvenirs in the study: outline in the painting, close-up frame, and what the luggage tag says
+const jobs={
+  glance:{shape:'350,260 326,275 308,300 288,432 293,445 316,446 328,438 424,438 434,446 454,444 459,425 444,300 428,275 404,256', view:'272 212 204 250',
+    logo:'glance.png', name:'Glance – InMobi Group', role:'Product Management Intern · May – Dec 2026',
+    did:["Worked on building an agentic commerce experience for connected TVs, rethinking how people discover and shop for products using a TV remote.", "Built agent skills, experimented with hundreds of product prototypes, and developed internal AI tools and automations to streamline workflows across product, content and engineering teams."]},
+  shoffr:{shape:'505,256 478,270 448,330 472,344 472,430 576,430 576,344 607,325 582,275 548,256', view:'438 212 180 230',
+    name:'Shoffr', role:"Founder's Office Intern · Jun – Aug 2025",
+    logo:'shoffr.webp', did:["Identified and developed a new revenue channel for Shoffr by bringing its mobility services to campus.", "Worked on vendor outreach, partnerships with hospitality businesses and customer acquisition, taking the initiative from an initial idea to an operational pilot."]},
+  stealth:{shape:'613,581 720,566 810,601 810,618 692,638 613,598', view:'596 530 230 130',
+    name:'Stealth Startup', role:'Product & GTM Intern · Sep – Nov 2025',
+    logo:'stealth.webp', did:["Worked alongside the former Product Head of Uber India on building a new consumer AI venture from the ground up.", "Explored product ideas, spoke with users and suppliers, tested hypotheses across demand and supply, and built automated lead-generation pipelines to streamline prospecting and outreach."]},
+  pinch:{shape:'921,534 940,525 990,525 1006,540 1026,541 1032,565 1022,588 1002,600 988,619 938,619 924,600', view:'890 450 160 185',
+    logo:'pinch.png', name:'Pinch', role:"Founder's Office Intern · Apr – May 2025", did:['Streamlined end-to-end supply chain and finance operations by automating repetitive workflows using Google Apps Script.','Worked with product and operations teams to translate requirements into detailed PRDs.']},
+  conquest:{shape:'816,469 821,479 826,490 830,501 831,504 829,507 830,511 833,513 833,520 813,520 811,523 815,588 818,591 861,588 863,585 859,521 856,519 839,519 839,512 842,510 842,506 841,504 846,496 852,484 860,469 850,469 826,469', view:'766 456 140 144',
+    logo:'conquest.png', name:'Conquest', role:'Lead – Mentor & Government Relations · Feb 2024 – Aug 2025',
+    did:["Led mentor and government relations at Conquest, BITS Pilani's student-run startup accelerator. Worked with founders, evaluated pitches and built connections across the startup and VC ecosystem.", "One of my most cherished college experiences, it opened up an entirely new world of startups and venture capital."]}
+};
+const lines=(x,y,step,size,rows)=>rows.map(([t,c,k=1],i)=>`<text class="quote" x="${x}" y="${y+i*step}" font-size="${size*k}" fill="${c}">${t}</text>`).join('');
+const study=()=>`<defs>
+  ${Object.entries(jobs).map(([k,j])=>`<mask id="out-${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><rect width="1672" height="941" fill="#fff"/><polygon points="${j.shape}" fill="#000"/></mask>`).join('')}
+  </defs>
+  <g id="scene">${picture('assets/ap-study.webp')}
+  <g transform="translate(797 436) scale(0.194)" style="filter:drop-shadow(1px 2px 2px #4a2a4a88)"><clipPath id="pass-cut"><polygon points="98,170 125,220 150,280 172,335 174,350 165,366 170,386 184,396 183,431 85,434 73,446 95,786 108,798 330,781 342,768 318,436 306,426 214,429 216,392 230,382 234,362 226,350 250,308 284,245 326,170 271,170 240,225 204,302 188,262 166,216 147,170"/></clipPath><image href="assets/ap-pass.webp" width="420" height="840" clip-path="url(#pass-cut)"/><path d="M98 170H147M271 170H326" stroke="#b5602f" stroke-width="5"/></g>
+  ${[['The ones who are',238,17,'#8a6a5a',1],['crazy',270,43,'#e07a3f'],['enough to think they can',291,14.5,'#8a6a5a',1],['change',317,32,'#a06fc0'],['the world,',341,25,'#a06fc0'],['are the ones',361,17,'#8a6a5a',1],['who do.',390,33,'#d9688a']].map(([t,y,size,c,hand])=>`<text class="quote${hand?' hand':''}" x="704" y="${y}" font-size="${size}" fill="${c}">${t}</text>`).join('')}
+  ${[[646,243,5,'#e8b23a'],[762,246,4.5,'#d9688a'],[654,356,4.5,'#a06fc0'],[754,356,5,'#e8b23a']].map(([x,y,r,c])=>`<path fill="${c}" d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}"/>`).join('')}
+  ${lines(901,273,31,21,[['There’s more','#d9688a'],['to life than','#a06fc0'],['increasing','#e07a3f',1.1],['its speed.','#d9688a',1.1]])}
+  ${lines(1094,265,42,31,[['सीरियस','#5f9a6c'],['HOKE','#e07a3f'],['क्या','#a06fc0'],['MILA','#d9688a']])}</g>
+  ${Object.entries(jobs).map(([k,j])=>`<g mask="url(#out-${k})"><polygon class="halo" points="${j.shape}"/></g><polygon class="gift" data-job="${k}" tabindex="0" role="button" aria-label="${j.name}: ${j.role}" points="${j.shape}"/>`).join('')}
+  ${[615,812,1009].map((x,i)=>`<rect class="gift" data-poster="${x-1}" tabindex="0" role="button" aria-label="Quote poster ${i+1}" x="${x}" y="186" width="177" height="245"/>`).join('')}`;
+
+// your names for the rooms, shown on the map
+const names={vibes:['Just for vibes'],balcony:['Things I do for fun','+ how I relax'],library:['Reading &amp;','writing corner'],kitchen:["Things I've cooked"],study:['What pays my bills'],courtyard:['Aangan']};
+
+// ---- the no-internet dragon: one letter is one pixel ----
+const dye={G:'#7fb08c',D:'#5d8f6c',B:'#f6e3b4',W:'#eba7b0',H:'#d9a94e',E:'#3b3a36',F:'#f08a3c',Y:'#f9cf5a'};
+const dragonBody=['............H.H.......','............GGGGGGG...','...........GGGGGGGGG..','...........GGEGGGGGG..','..........DGGGGGGGGG..','..WW......DGGGGG......','..WWWW...DGGGGGGGG....','G..WWWWW..GGGGBB......','GG..WWWWWDGGGBBB......','GG...WWWWGGGGBBBGG....','GGG...WWGGGGGBBB.G....','.GGGGGGGGGGGBBBB......','..GGGGGGGGGGBBBB......','...GGGGGGGGGBBB.......','.....GGGGGGGBB........'];
+const dragonLegs=[['......GGG..GG.........','......GG...GG.........','......GGG..GGG........'],['......GGG..GG.........','......GG....GG........','......GGG.............'],['.......GG..GG.........','........GG.GG.........','...........GGG........']];
+const pixels=rows=>rows.map((r,y)=>[...r].map((c,x)=>dye[c]?`<rect x="${x}" y="${y}" width="1.05" height="1.05" fill="${dye[c]}"/>`:'').join('')).join('');
+// the way into the hidden room: a red button left on the balcony railing
+const knob=`<g class="knob" data-go="vibes" tabindex="0" role="button" aria-label="Just for vibes"><ellipse cx="884" cy="432" rx="50" ry="6" fill="#6b4a35" fill-opacity=".35"/>
+  <svg x="838" y="368" width="92" height="65" viewBox="756 607 160 113"><clipPath id="knob-cut"><path d="M776 657Q776 652 783 656C785 630 806 612 836 612C867 612 887 630 888 656Q896 652 896 657V671Q911 672 911 682V705Q899 717 836 717Q773 717 761 705V682Q761 672 776 671Z"/></clipPath><image href="assets/den/mini/room.jpg" width="1672" height="941" clip-path="url(#knob-cut)"/></svg>
+  <text transform="rotate(-4 824 300)"><tspan x="824" y="298">just for vibes</tspan></text><rect x="730" y="268" width="206" height="172" fill="#fff" fill-opacity="0"/></g>`;
+const lappy='971,586 1119,586 1121,687 1138,716 952,716 969,687';
+const laptop=`<defs><filter id="wash" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="5" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="1.7" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .35  0 0 0 .3 -.09" result="g"/><feComposite in="g" in2="d" operator="in" result="grain"/><feMerge><feMergeNode in="d"/><feMergeNode in="grain"/></feMerge></filter>
+    <filter id="soften" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+    <linearGradient id="lid" x2="0" y2="1"><stop stop-color="#c9d4ea"/><stop offset="1" stop-color="#a9b9db"/></linearGradient><linearGradient id="base" x2="0" y2="1"><stop stop-color="#dbe3f2"/><stop offset="1" stop-color="#b9c6e2"/></linearGradient><linearGradient id="glass" x2="1" y2="1"><stop stop-color="#fffdf5"/><stop offset="1" stop-color="#f6eeda"/></linearGradient></defs>
+  <path d="M948 706L1142 700L1150 722L950 726Z" fill="#7a5a3a" fill-opacity=".5" filter="url(#soften)"/><path d="M1112 600L1134 612V694H1112Z" fill="#7a5a3a" fill-opacity=".28" filter="url(#soften)"/>
+  <g filter="url(#wash)"><g stroke="#5b6791" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M978 586H1112Q1120 586 1120 594L1121 687H969L970 594Q970 586 978 586Z" fill="url(#lid)"/><path d="M980 596H1110V679H980Z" fill="url(#glass)" stroke-width="1.5"/>
+    <path d="M969 687H1121L1137 710H953Z" fill="url(#base)"/><path d="M953 710H1137Q1137 717 1130 717H960Q953 717 953 710Z" fill="#94a5cc"/>
+    <path d="M982 691H1108L1115 701H975Z" fill="#8c9cc6" stroke-width="1.1"/><path d="M981 694.5H1110M978 698H1112" stroke="#dbe3f2" stroke-width=".9"/><path d="M1027 703.5H1063L1065 708H1025Z" fill="#cbd5ea" stroke-width=".9"/></g>
+    <path d="M975 604Q975 592 984 591H1040" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M986 666H1104" stroke="#8d8577" stroke-width="1.7"/><g transform="translate(994 636) scale(1.55)">${pixels(dragonBody.concat(dragonLegs[0]))}</g><path d="M1072 666l8-14 8 14zM1074 656l6-12 6 12z" fill="#7fa58a"/>
+    <text x="1045" y="619" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="13" fill="#5f594f">no network</text></g>`;
+const diary='710,632 775,605 957,661 955,697 790,733 712,678';
+const board='668,369 950,369 953,716 668,716';
+// ---- the room just for vibes: four friends chatting, until someone presses the red button ----
+// for wide and tall screens: where each sits (middle x, feet y) and how big
+const pals=[
+  {n:'elephant',sit:[426,419],fly:[426,392],wide:[340,816,.74],tall:[704,718,.34]},
+  {n:'puppy',sit:[432,407],fly:[405,384],wide:[588,772,.62],tall:[696,864,.36]},
+  {n:'kitten',sit:[382,411],fly:[341,379],wide:[1086,772,.6],tall:[984,864,.37]},
+  {n:'penguin',sit:[386,382],fly:[391,344],wide:[1316,816,.7],tall:[986,718,.36]}
+];
+const doodle={
+  bulb:'<g fill="#f9d777"><path d="M0-20c-13 0-20 10-17 21 2 6 7 8 8 14H9c1-6 6-8 8-14C20-10 13-20 0-20z"/></g><path d="M-8 20H8M-5 25H5M-5 0l5 6 5-6" fill="none"/>',
+  graph:'<path fill="none" d="M-20-20V18H21M-14 10L-4 0 3 6 17-14M9-15l9-1 0 9"/>',
+  cup:'<path fill="#e9c9a0" d="M-16-6H12L9 17H-13z"/><path fill="none" d="M12-2c12-2 11 13-1 12M-8-13q-5-5 0-10M3-13q-5-5 0-10"/>',
+  pencil:'<g transform="rotate(38)"><path fill="#e0a53f" d="M-5-22H5V12L0 23-5 12z"/><path d="M-5-15H5M-5 12H5" fill="none"/></g>',
+  ask:'<path fill="none" stroke-width="5" d="M-10-10C-9-25 13-24 11-8 10 1 0 1 0 10"/><circle cy="20" r="2.4" fill="#5a4030"/>',
+  note:'<path fill="#fffaf0" d="M-14-17L15-14 13 17-16 14z"/><path fill="none" d="M-8-7l16 2M-9 1l16 2M-9 8l9 1"/>'
+};
+// the plan pinned to their board
+const plan5=(cls,x,y,w,h,size,gap,rows)=>`<g class="${cls}" transform="rotate(-1 ${x+w/2} ${y+h/2})"><path d="M${x+5} ${y+6}h${w}v${h}h${-w}z" fill="#2a1410" fill-opacity=".35"/><path d="M${x} ${y+3}L${x+w*.4} ${y}L${x+w} ${y+4}L${x+w-3} ${y+h*.5}L${x+w} ${y+h}L${x+w*.55} ${y+h-4}L${x+2} ${y+h}L${x+4} ${y+h*.4}Z" fill="#f3e2bd" stroke="#8a6440" stroke-width="1.6"/>
+  <circle cx="${x+w/2}" cy="${y+11}" r="7" fill="#d9a441" stroke="#6b4420" stroke-width="1.8"/>
+  <g font-family="Architects Daughter,cursive" font-size="${size}" fill="#43291f">${rows.map(([t,goal],i)=>{const Y=y+46+i*gap; return `<text x="${x+17}" y="${Y}" ${goal?'fill="#a52c28" stroke="#a52c28" stroke-width=".6"':''}>${t}</text>${/^Step [2-5]:$/.test(t)?`<path d="M${x+17+size*4} ${Y+3}q${w*.2} 4 ${w-size*4-42} 0" fill="none" stroke="#43291f" stroke-opacity=".45" stroke-width="1.6"/>`:''}`}).join('')}</g></g>`;
+const blanks=['Step 2:','Step 3:','Step 4:','Step 5:'].map(t=>[t]);
+const vibesRoom=()=>`${picture('assets/ap-den.webp')}
+  ${plan5('only-wide',898,198,354,300,24,43,[['Goal: 1 billion valuation',1],['Step 1: read Atomic Habits'],...blanks])}${plan5('only-tall',832,196,224,300,21,31,[['Goal: 1 billion',1],['valuation',1],['Step 1: read'],['Atomic Habits'],...blanks])}
+  <defs><linearGradient id="twilight" x2="0" y2="1"><stop stop-color="#1f2358"/><stop offset=".6" stop-color="#533a86"/><stop offset="1" stop-color="#9a5a94"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffe6a3" stop-opacity=".75"/><stop offset="1" stop-color="#ffe6a3" stop-opacity="0"/></radialGradient></defs>
+  <g id="night" opacity="0"><rect width="1672" height="941" fill="url(#twilight)" opacity=".62"/><ellipse cx="837" cy="520" rx="620" ry="430" fill="url(#glow)"/><g id="sky"></g></g>
+  <ellipse class="halo" id="ring" cx="837" cy="660" rx="82" ry="58"/>
+  <g id="behind"></g><g id="pals">${pals.map((p,i)=>`<g data-pal="${i}"><g data-turn-me><image data-sit href="assets/den/${p.n}-sit.webp" width="${p.sit[0]}" height="${p.sit[1]}" x="${-p.sit[0]/2}" y="${-p.sit[1]/2}"/><image data-fly href="assets/den/${p.n}-fly.webp" width="${p.fly[0]}" height="${p.fly[1]}" x="${-p.fly[0]/2}" y="${-p.fly[1]/2}" visibility="hidden"/></g></g>`).join('')}</g><g id="infront"></g>
+  <g id="dizzy" stroke="#ffe9b0" stroke-linecap="round"></g>
+  <g id="bubble" opacity="0"><path fill="#fffaf0" stroke="#5a4030" stroke-width="3" stroke-linejoin="round"/><g id="thought" stroke="#5a4030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></g></g>
+  <g class="brain" data-go="storm" tabindex="0" role="button" aria-label="Start brainstorm"><ellipse class="press" cx="837" cy="645" rx="58" ry="36"/><ellipse cx="837" cy="660" rx="86" ry="62" fill="#fff" fill-opacity="0"/>
+    <g id="start"><text transform="rotate(-4 756 510)"><tspan x="756" y="502">start</tspan><tspan x="756" y="530">brainstorm</tspan></text></g></g>
+  <rect id="flash" width="1672" height="941" fill="#fffbe8" opacity="0" pointer-events="none"/>`;
+let burst=null; // when the storm began
+const storm=()=>{if(burst===null)burst=performance.now()};
+function vibes(){ // runs while the room is on screen
+  burst=null; const q=k=>wall.querySelector(k), set=(e,o)=>{for(const k in o)e.setAttribute(k,o[k])}, NS='http://www.w3.org/2000/svg';
+  const go=(v,a,b)=>{const x=Math.max(0,Math.min(1,(v-a)/(b-a)));return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2}, mix=(a,b,k)=>a+(b-a)*k;
+  const [night,back,front,bubble,dizzy,flash,start,ring,thought]=['#night','#behind','#infront','#bubble','#dizzy','#flash','#start','#ring','#thought'].map(q), els=[...wall.querySelectorAll('[data-pal]')], holder=q('#pals');
+  q('#sky').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${(i*379)%1672}" cy="${(i*211)%620+14}" r="${1.4+i%3}" fill="#fff6cf" opacity="${.5+i%4*.14}"/>`).join('');
+  // the funnel rises out of the button; bits and bobs fly round it
+  const wind=Array.from({length:14},(_,j)=>{const i=j%7, haze=j>6;const e=document.createElementNS(NS,'ellipse');set(e,{fill:'none',stroke:i%2?'#d9c8ff':'#ffe59a','stroke-width':haze?34-i*2:5.5-i*.4,'stroke-linecap':'round','stroke-dasharray':haze?'55 45':i%2?'62 38':'44 16 26 14',pathLength:100,opacity:0});(haze||i%2?back:front).append(e);return e});
+  const kinds=['bulb','note','pencil','note','graph','cup'], bits=Array.from({length:34},(_,i)=>{const e=document.createElementNS(NS,'g');set(e,{stroke:'#5a4030','stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});e.innerHTML=doodle[kinds[i%6]];(i%5?back:front).append(e);return {e,h:(i*.618)%1,a:i*2.4,v:2+i%5*.35,k:.7+i%4*.16}});
+  const order=[0,2,1,3,2,0,3,1], said=['graph','bulb','ask','cup','graph','pencil','ask','bulb']; let t0=performance.now()/1000, turn=-1, landed=-99;
+  const LAST=still?3:8.2;
+  const tick=ms=>{
+    if(!night.isConnected)return; const t=ms/1000, tall=single(), key=tall?'tall':'wide', u=burst===null?-1:t-burst/1000;
+    if(u>LAST){burst=null;landed=t;t0=t+1.9;turn=-1}
+    const on=burst!==null&&u<=LAST, lift=on?go(u,.35,1.6)*(1-go(u,LAST-1.5,LAST-.2)):0, W=tall?.36:1, woozy=t-landed<1.9;
+    // who is talking
+    const c=t-t0, step=Math.floor(c/2.2), who=on||c<0?-1:order[step%8], f=c-step*2.2;
+    if(who>=0&&step!==turn){turn=step;thought.innerHTML=doodle[said[step%8]]}
+    const spots=pals.map((p,i)=>{const [x,y,z]=p[key], home=y-p.sit[1]*z/2, a=i*Math.PI/2+Math.max(0,u)*2.5, d=Math.sin(a);
+      const talk=who===i, hop=talk&&!still?Math.abs(Math.sin(f*6))*7*z:0, sway=still?0:woozy?Math.sin((t-landed)*7+i)*9*(1-(t-landed)/1.9):talk?Math.sin(f*5)*3:Math.sin(t*1.4+i*2)*1.2;
+      const land=still||t-landed>.4?0:Math.sin((t-landed)/.4*Math.PI)*.14, breath=still?0:Math.sin(t*2.2+i)*.008;
+      const ox=still?x:837+Math.cos(a)*470*W, oy=still?home-90:380+[70,-70,20,-120][i]*(tall?.9:1)+d*(tall?70:100);
+      const size=z*mix(1,still?1:(tall?1.12:.95)*(1+d*.2),lift), spin=still?0:lift*(Math.sin(u*3+i*2)*35+(i%2?1:-1)*u*60);
+      const sx=size*(1+land), sy=size*(1-land+breath), X=mix(x,ox,lift), Y=mix(home,oy,lift)-hop+p.sit[1]*size*land/2;
+      set(els[i],{transform:`translate(${X.toFixed(1)} ${Y.toFixed(1)}) rotate(${(spin+sway).toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`});
+      const fly=lift>.1; els[i].querySelector('[data-sit]').setAttribute('visibility',fly?'hidden':'visible'); els[i].querySelector('[data-fly]').setAttribute('visibility',fly?'visible':'hidden');
+      return {i,x:X,top:y-p.sit[1]*z,d:lift>.1?d:y/1e4}});
+    const want=[...spots].sort((a,b)=>a.d-b.d).map(o=>els[o.i]); if(want.some((e,i)=>holder.children[i]!==e))holder.append(...want);
+    if(who>=0){const o=spots[who], beside=who===2&&!tall, left=who<2||beside, B=tall?.62:1, pop=still?1:Math.min(go(f,0,.22),1-go(f,1.95,2.15)), bx=o.x+(beside?92:tall&&who===0?-58:left?52:-52)*B, by=o.top-(beside?-8:tall?34:52);
+      set(bubble,{opacity:pop>0?1:0,transform:`translate(${bx} ${by}) scale(${(pop*B).toFixed(3)})`}); set(bubble.firstElementChild,{d:'M-56-6C-56-38-28-47 0-47S56-38 56-6 28 33 4 33'+(left?'L-26 56-20 31C-44 26-56 12-56-6z':'H22L28 56 0 33C-34 33-56 20-56-6z')}); set(thought,{transform:'translate(0 -8)'})}
+    else set(bubble,{opacity:0});
+    // the storm itself
+    set(night,{opacity:lift.toFixed(3)}); set(start,{opacity:on?0:1}); if(on)document.body.dataset.storm='';else delete document.body.dataset.storm; set(ring,{visibility:on?'hidden':'visible'});
+    wind.forEach((e,j)=>{const i=j%7, haze=j>6, h=i/6, rx=mix(95,600,h*h*.4+h*.6)*W, y=mix(612,150,h); set(e,{cx:837+Math.sin(u*2+i)*14*h,cy:y,rx,ry:rx*(tall?.3:.17),'stroke-dashoffset':(-u*(62-i*4)-(haze?20:0)).toFixed(1),opacity:still?0:(lift*(haze?.2:.75)).toFixed(2)})});
+    bits.forEach(b=>{const a=b.a+Math.max(0,u)*b.v, r=mix(120,690,b.h)*W, d=Math.sin(a), y=mix(600,110,b.h)+d*r*(tall?.3:.17); set(b.e,{transform:`translate(${(837+Math.cos(a)*r*mix(.2,1,lift)).toFixed(1)} ${mix(640,y,lift).toFixed(1)}) rotate(${still?0:(u*90*(b.v-1.5)).toFixed(0)}) scale(${(b.k*(1+d*.25)*mix(.2,1,lift)*(tall?.7:1.15)).toFixed(2)})`,opacity:lift.toFixed(2)})});
+    set(flash,{opacity:on&&!still?(Math.max(0,.45-Math.abs(u-1.5)*1.6)+Math.max(0,.35-Math.abs(u-4.4)*1.4)).toFixed(2):0}); // two soft flashes, never a strobe
+    dizzy.innerHTML=woozy&&!still?spots.map(o=>[0,1,2].map(k=>{const a=(t-landed)*5+k*2.09;return `<g transform="translate(${o.x+Math.cos(a)*(tall?32:62)} ${o.top-6+Math.sin(a)*(tall?7:13)}) scale(${tall?.38:.6})">${doodle.ask.replace('#5a4030','#ffe9b0')}</g>`}).join('')).join(''):'';
+    requestAnimationFrame(tick)};
+  requestAnimationFrame(tick);
+}
+const rooms={
+  vibes:{back:'← Back', from:'balcony', say:'Brainstorm room: just for vibes (inspired by Inside Out)', centre:837, body:()=>svg(vibesRoom())},
+  kitchen:{back:'← Step outside', say:"What all I've cooked (apart from banger pasta and pesto sandwiches)", centre:810,
+    body:()=>svg(`<defs><mask id="out-board" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><rect width="1672" height="941" fill="#fff"/><polygon points="${board}" fill="#000"/></mask></defs>${picture('assets/ap-kitchen-blue.webp')}
+      <svg x="690" y="386" width="240" height="316" viewBox="0 0 620 880" preserveAspectRatio="none">${card2('far')}</svg>
+      <g mask="url(#out-board)"><polygon class="halo" points="${board}"/></g><polygon class="gift" data-go="menu" tabindex="0" role="button" aria-label="Open the menu" points="${board}"/>`)},
+  balcony:{back:'← Step outside', say:'Things I do for fun + how I relax', centre:930,
+    body:()=>svg(`<defs><mask id="out-diary" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><rect width="1672" height="941" fill="#fff"/><polygon points="${diary}" fill="#000"/><polygon points="${lappy}" fill="#000"/></mask></defs>${picture('assets/ap-balcony.webp')}
+      <g mask="url(#out-diary)"><polygon class="halo" points="${diary}"/></g><polygon class="gift" data-go="journal" tabindex="0" role="button" aria-label="Open my journal" points="${diary}"/>
+      <defs><mask id="out-lappy" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><rect width="1672" height="941" fill="#fff"/><polygon points="${lappy}" fill="#000"/><polygon points="${diary}" fill="#000"/></mask></defs>
+      <g mask="url(#out-lappy)"><polygon class="halo" points="${lappy}"/></g>${laptop}${knob}<polygon class="gift" data-go="laptop" tabindex="0" role="button" aria-label="Open the laptop" points="${lappy}"/>`)},
+  study:{back:'← Step outside', say:"These are souvenirs from the places I worked at. Also, don't forget to read the quotes that keep me moving.", centre:836,
+    body:()=>svg(study())},
+  courtyard:{back:'← Step outside', say:'Welcome to my home. Where do you want to go?', centre:836,
+    body:()=>svg(picture('assets/ap-courtyard2.webp')+spot('library','Library',100,285,235,410)+spot('balcony','Balcony',615,300,445,370)+spot('kitchen','Kitchen',1345,295,250,400))},
+  library:{back:'← Step outside', say:"Some of the books I'm reading and have read, along with a few of my own poems :)", centre:836,
+    body:()=>svg(picture(shelf)+`<g class="book" data-go="poems" tabindex="0" role="button" aria-label="My poem collection"><rect x="816" y="375" width="82" height="108" rx="3" fill="#7fa3cf" stroke="#4d6d99" stroke-width="1.5"/><rect x="816" y="375" width="9" height="108" rx="3" fill="#5f84b3"/><rect x="831" y="382" width="60" height="94" rx="3" fill="none" stroke="#f3d98b" stroke-width="1.6"/>
+      <g font-family="Caveat,cursive" font-weight="700" text-anchor="middle" fill="#fff6dc"><text x="861" y="406" font-size="21">my</text><text x="861" y="425" font-size="21">poem</text><text x="861" y="443" font-size="17">collection</text></g><path d="M861 456q-5-7-9-2 0 5 9 11 9-6 9-11-4-5-9 2" fill="#f3d98b"/></g>`+books.map(([f,t,x,y,w,h],i)=>`<image class="book" data-book="${i}" tabindex="0" role="button" aria-label="${t}" href="assets/books/${f}" x="${x-6}" y="${y}" width="${w+12}" height="${h}" preserveAspectRatio="xMidYMax meet"/>`).join(''))}
+};
+const soon={}; // rooms still to come: name:'what to say'
+
+// ---- your two books: add to these lists ----
+// each [ ] row is one journal page with one or two Polaroids: photo (or video), the words under it, and 'at' = which part shows
+const polaroids=[
+  [{photo:'kareri-me.jpg', text:'Kareri trek'}, {photo:'kareri-lake.jpg', text:"the most beautiful place I've ever been to"}],
+  [{photo:'surf.jpg', text:'surfed twice!', at:'50% 73%'}, {photo:'karaoke.jpg', video:'karaoke.mp4', text:'karaoke with strangers in Pondi <3'.replace('<','&lt;')}],
+  [{photo:'dance.jpg', video:'dance.mp4', text:'dancing', at:'50% 40%'}],
+  [{photo:'games.jpg', text:'board games anytime, anywheree'}, {photo:'sushi.jpg', text:'did my own version of Koffee w Karan at office, hehe', at:'50% 100%'}],
+  [{photo:'pasta.jpg', text:'cooking pastaa'}],
+  [{photo:'lab.jpg', video:'lab.mp4', text:'cool lab stuff', at:'50% 13%'}],
+];
+// one poem per entry; press Enter inside the backticks for a new line
+// photo and its words are optional; a line with only --- starts a new page
+const poems=[
+  {title:'', photo:'cafe.jpg', caption:'this is the imagery that was sent to me, and seeing this I wrote', text:`I am sitting on a café terrace
+5 others and me
+5 others and you
+5 others and them
+bewildered;
+Soul wrenching conversations, beautiful skies
+such casual behaviour, every star lies
+lies in my eyes
+your eyes
+Their eyes
+scintillating;
+an attempt at art, throwing colours
+elaborative colours, an attempt at pretence
+am I the only one?
+because I’d rather be a shadow following
+than a wavered wanderer
+---
+keen;
+an observer or a desperate
+you tell me, they already did
+open, shut and wide open
+I go above, beyond and across
+tranquil;
+tranquil me
+pave me
+peak-a boo and we are done, again
+unfinished and bothered
+I am sitting on a café terrace
+For I am now
+you found your home
+they did too
+I hope I do
+I hope I do`},
+  {title:'The Little Hill', photo:'openmic.jpg', caption:'recited at my college open mic', text:`Today again I let my night be my garden
+My day a graveyard
+When the moon greys
+It's about the stars with flowers
+Water gently sprinkling on my toes
+Insects swinging in the air
+I can see where the space gets it fascinating yet dark personality
+I can feel the innocence of the flowers as they whisper with the insects
+I can measure the depth of the ocean scattering blue
+As I lay down on my firm mattress
+My back twitches
+It’s the 100 ants I just killed
+Their little hill perished
+I look up and around
+“flowers and stars are all the same” I say
+Maybe it’s my swollen eyes speaking
+Maybe I am dreaming
+No, they are the same
+Flowers are the stars I can touch without getting burnt
+Flowers are the stars with supernovas freezing around
+Flowers are the stars buried inside the ground
+Stars are the flowers twinkling their existence
+Stars are the flowers which travel far away to make us believe in love
+Stars are the flowers in the sky from the funeral
+When the sun yellows
+My mattress is no more firm
+Now I am just lying above the coffin I just buried
+With a shovel in my hand and a lot of flowers
+It's the dreams that attempted suicide
+Procrastinating every bit of my life
+Forgetting the day, they died
+I find myself unable to express
+Because I let my words derail themselves long ago
+Just when my mind had the trains ready
+Because I gave my neighbors a thousand reasons to water plants in their balconies and spy
+But not one single reason to myself to climb up a tree
+Let the sky water the plants
+Whilst I scaled the clouds
+Because the shovel and flowers are now my only weapon
+Trying to bury the colors deep down
+From graveyard to garden
+From garden to graveyard
+Are the things I have plucked
+Showered upon
+Preserved as poison
+And had the gentle breeze and the cool winds hitting
+Trying to push me up the trees
+We put the flowers in the coffin
+So that later that day
+When we lay back and look up in the sky
+We know they have received our love
+Forming a sparkling bouquet out of it
+It makes me feel better with the shovel and the flowers
+I crushed the ants again
+I wonder where their little hill wants to reach`},
+  {title:'Wish Before the Last Wish', photo:'cake.jpg', caption:'', at:'50% 68%', text:`Make a wish, they say
+Blow the candles, pick the lash
+Close your eyes, make a wish
+In the blink of an eye, i see burning desires
+Eyes melting from the flame
+I make a quick wish, blow the candles
+And giggle as i confine myself in this world of fairy tale
+Don’t tell anybody, they say
+Yet i whisper it to my bestfriend (was i cursed?)
+Close your eyes, make a wish
+My eyes are getting wrinkled i believe
+Do i need to be worried that every lash could be my last wish, as i take my last breath
+Fingers, nails, lash, 10 seconds
+I make a quick wish, blow the lash
+and try to trace its path
+Until i see it losing the life in it : well, not my time, again
+One of these things is a celebration
+Other one a sign of losing
+Losing sleep, dreams, celebrations
+The wish didn’t come true
+Nobody told me which direction to blow
+Is it because i shared it to my best friend?
+Was it already dead or did i murder it?
+My fingers, nails are numb
+The wish didn’t come true
+Is it because they used it to hide their less dreamy, less dense eyes with less wishes to hope for under my lashes?
+Was there someone else wishing for it to not come true? They must have said.
+I am travelling to where the winds go
+To find where my birthday wishes went
+To find which one of these fake lashes has one of my many last wishes
+Did i cheat fate?
+Some days i would just pluck it, too desperate, longing for my wish to come true
+It still didn’t
+Isn’t wax and tears the same? Melt you outside, burn you within`},
+];
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const shot=p=>{const at=p.at?` style="object-position:${p.at}"`:'', dir='assets/journal/';
+  return p.video?`<video src="${dir+p.video}" poster="${dir+p.photo}" muted loop playsinline ${still?'controls':'autoplay'}${at}></video>`:`<img src="${dir+p.photo}" alt="${p.text}"${at}>`};
+const card=p=>`<figure class="polaroid" tabindex="0" role="button" aria-label="${p.text||'Photo'}, see it bigger">${shot(p)}<figcaption>${p.text}</figcaption></figure>`;
+function enlarge(f){const z=document.createElement('div'), m=f.firstElementChild.cloneNode(); m.removeAttribute('style'); z.className='zoomed'; z.append(m,f.lastElementChild.cloneNode(true)); big.append(z); if(m.play&&!still){m.muted=true;m.play()}}
+// dried flowers pressed between the poem book's pages
+const twig=(d,w=2)=>`<path d="${d}" fill="none" stroke="#8a7a4d" stroke-width="${w}" stroke-linecap="round"/>`;
+const dryLeaf=(x,y,r,k=1)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M0 0Q-9 -13 0 -31Q9 -14 0 0Z" fill="#99925c" fill-opacity=".85"/><path d="M0 0V-27" stroke="#6f6a3e" stroke-width=".8"/></g>`;
+const dried=[
+  ()=>twig('M60 200Q54 140 60 62M57 140Q40 116 27 98M58 118Q80 98 94 84',2.2)+dryLeaf(56,168,-58)+dryLeaf(57,156,55,.9)+dryLeaf(43,120,-80,.6)+bloom(60,48,27,'#cf9a92','#8a5f35',8)+bloom(24,88,17,'#d9b08f','#8a5f35',7)+bloom(97,76,19,'#c58c8a','#8a5f35',7),
+  ()=>twig('M60 200Q66 120 58 30M62 150Q40 130 34 92M61 130Q84 112 88 70')+[[58,30],[34,90],[88,68]].map(([x,y])=>Array.from({length:8},(_,i)=>`<ellipse cx="${x+(i%2?5:-5)}" cy="${y-8+i*8}" rx="5" ry="6.6" fill="${i%3?'#9c8bab':'#857396'}" fill-opacity=".88"/>`).join('')).join('')+dryLeaf(62,180,-50)+dryLeaf(61,172,48,.9),
+  ()=>twig('M60 200Q58 130 62 70M60 140L28 82M60 122L96 66M61 100L44 40M62 84L80 30',1.6)+[[62,64],[28,78],[18,96],[96,62],[106,82],[44,36],[34,54],[80,26],[90,42],[68,44],[52,60]].map(([x,y],i)=>bloom(x,y,9,i%2?'#e3c077':'#efe0bd','#a8763a')).join('')+dryLeaf(60,176,42,.8),
+];
+const pressed=(i,at)=>`<svg class="pressed ${at}" viewBox="0 0 120 200" aria-hidden="true">${dried[i%3]()}</svg>`;
+// the poem book's cover: a night garden where some of the stars are flowers, over the little hill
+const bloom=(x,y,r,c,mid='#f6d36b',n=5)=>`<g transform="translate(${x} ${y})">${Array.from({length:n},(_,i)=>`<ellipse cy="${-r*.62}" rx="${r*.42}" ry="${r*.62}" transform="rotate(${i*360/n+x})" fill="${c}" fill-opacity=".85"/>`).join('')}<circle r="${r*.3}" fill="${mid}"/></g>`;
+const sprig=(x,y,h,lean=0)=>`<g transform="translate(${x} ${y}) rotate(${lean})"><path d="M0 0Q3 ${-h/2} 0 ${-h}" fill="none" stroke="#6f9a72" stroke-width="2.4"/>${Array.from({length:7},(_,i)=>`<ellipse cx="${i%2?4:-4}" cy="${-h+i*h*.075}" rx="4.6" ry="6.4" fill="${i%3?'#a58fd0':'#8e78c0'}"/>`).join('')}<path d="M0 ${-h*.2}q-14 -5 -17 -20 14 3 17 20zM0 ${-h*.12}q14 -5 17 -20 -14 3 -17 20z" fill="#8fbd92"/></g>`;
+const cover=()=>`<svg class="cover-art" viewBox="0 0 420 560" preserveAspectRatio="none" role="img" aria-label="My poem collection">
+  <defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#86a9d6"/><stop offset=".42" stop-color="#c3d4ee"/><stop offset=".68" stop-color="#f8d5d3"/><stop offset=".86" stop-color="#fde9b8"/></linearGradient>
+  <filter id="paint" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+  <rect width="420" height="560" fill="url(#dusk)"/>
+  <g filter="url(#paint)"><circle cx="318" cy="98" r="34" fill="#fff6d8"/><circle cx="318" cy="98" r="52" fill="#fff6d8" fill-opacity=".28"/>
+    <g fill="#fff" fill-opacity=".45"><ellipse cx="96" cy="150" rx="66" ry="13"/><ellipse cx="130" cy="140" rx="40" ry="14"/><ellipse cx="350" cy="342" rx="62" ry="12"/></g>
+    <g fill="#fff8dc" stroke="none">${[[64,66,.7],[214,58,.6],[258,120,.5],[142,96,.55],[372,176,.6],[46,232,.5],[380,268,.45]].map(a=>spark(...a)).join('')}</g>
+    ${bloom(104,72,13,'#fbe3ea')}${bloom(182,112,11,'#fff3c9','#f0a58c')}${bloom(250,72,12,'#e6dcf6')}${bloom(48,124,11,'#fff')}${bloom(374,222,11,'#fbe3ea')}
+    <path d="M-10 470Q90 404 210 420T430 446V570H-10z" fill="#bcdcc0"/><path d="M-10 512Q120 440 250 474T430 486V570H-10z" fill="#9cc9a3"/>
+    ${sprig(40,540,110,-7)}${sprig(68,548,88,5)}${sprig(376,542,112,6)}${sprig(350,550,84,-6)}
+    ${bloom(104,506,21,'#f3a9b5')}${bloom(146,530,17,'#f9d777','#d98a4e',7)}${bloom(196,512,19,'#fff')}${bloom(238,532,16,'#f6b79a')}${bloom(284,508,21,'#8fb4e3')}${bloom(320,532,16,'#f3a9b5')}${bloom(20,528,16,'#f9d777','#d98a4e',7)}${bloom(402,528,17,'#fff')}
+  </g>
+  <rect x="17" y="17" width="386" height="526" rx="13" fill="none" stroke="#fff6d8" stroke-width="3"/><rect x="24" y="24" width="372" height="512" rx="9" fill="none" stroke="#fff6d8" stroke-width="1.2"/>
+  <g fill="#3d4f86" text-anchor="middle" font-family="Caveat Brush,Caveat,cursive"><text x="210" y="232" font-size="58">my poem</text><text x="210" y="292" font-size="66">collection</text><text x="210" y="336" font-size="25" font-family="Caveat,cursive" font-weight="700">Anushka Purwar</text></g></svg>`;
+const leaves={
+  journal(){return polaroids.map(page=>page.map(card).join(''))},
+  poems(){const wide=46, max=17, rows=l=>Math.ceil(l.length/wide), out=[[cover()]]; // each entry is one view of the book
+    poems.forEach((p,k)=>{
+      const pages=[];
+      for(const part of p.text.split('\n---\n')){
+        const lines=part.split('\n'), total=lines.reduce((n,l)=>n+rows(l),0), goal=Math.min(max,Math.ceil(total/Math.ceil(total/max))+1);
+        let page=[], used=0;
+        for(const l of lines){if(used+rows(l)>goal){pages.push(page);page=[];used=0} page.push(l);used+=rows(l)}
+        pages.push(page);
+      }
+      const plate=`<div class="plate">${p.title?`<h3>${p.title}</h3>`:''}${card({photo:p.photo,text:p.caption,at:p.at})}${pressed(k,'p-bl')}${pressed(k+1,'p-tr')}</div>`;
+      const text=pages.map((g,i)=>`<div class="poem"><p>${g.map(l=>`<span>${l}</span>`).join('')}</p>${pages.length>1?`<small>${i+1} of ${pages.length}</small>`:''}${pressed(k+i+1,'p-br')}${pressed(k+i+2,'p-tl')}</div>`);
+      if(single())out.push([plate],...text.map(t=>[t])); else out.push(...text.map(t=>Object.assign([plate,t],{fold:k})));
+    });
+    return out}
+};
+// ---- the kitchen menu: project name, one line about it, then its links (the name opens the first one) ----
+const git='https://github.com/anushkapurwar08/';
+const menu=[
+  ['Sahaay',"A women's safety app: real-time SOS, fall detection, nearby helpers and a live crime heatmap.",[['code',git+'sahaay'],['walk-through','https://docs.google.com/document/d/14B8-XffrPV2O7ZBMXBw0I0YEE1JXoty4YP10nXLcE68/edit?usp=sharing']]],
+  ['Website Overlay Extension','Click anything on a website and it shows you the exact line of code behind it. Built with Aryan Jain.',[['code',git+'Website-Overlay-']]],
+  ['Reddit & Instagram Lead Generation Tool','Reads comments, threads and hashtags to find the right people. Found ~1,000 qualified leads.',[['code',git+'Scrapers_Anushka']]],
+  ['Menstrual Blood Research','Independent research on its stem cells, long overlooked due to stigma, with Prof. Aniruddha Roy.',[]],
+  ['Lung Fibrosis Review','My co-authored review, published in International Immunopharmacology, a Q1 journal.',[['read the paper','https://doi.org/10.1016/j.intimp.2026.117127']]]
+];
+const heart=(x,y,k,r=0,fill='none')=>`<path transform="translate(${x} ${y}) rotate(${r}) scale(${k})" fill="${fill}" d="M0 12C-22-4-13-20-2-9 1-6 0-3 0-2 2-14 17-17 15-3 14 3 6 8-1 13"/>`;
+const star=(x,y,k,r=0)=>`<path transform="translate(${x} ${y}) rotate(${r}) scale(${k})" d="M0-14L4-4 14-5 6 2 10 13 0 6-9 13-6 2-14-5-4-4z"/>`;
+const spark=(x,y,k)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0-13Q2-2 8 0 2 2 0 13-2 2-8 0-2-2 0-13z"/>`;
+// letters tilt and bounce a little, the way a real hand writes
+const hand=(t,x,y,size,seed)=>{const c=[...t.toUpperCase()], n=i=>Math.sin((i+1)*12.9898+seed*78.233)*43758.5453%1;
+  return `<text x="${x}" y="${y}" font-size="${size}" rotate="${c.map((_,i)=>(n(i)*5).toFixed(1)).join(' ')}" dy="${c.map((_,i)=>((n(i)-(i?n(i-1):0))*1.6).toFixed(1)).join(' ')}">${c.map(l=>l==='&'?'&amp;':l).join('')}</text>`};
+const plaque=(W,H)=>`M50 170Q88 168 90 128H140Q${W/2} 20 ${W-140} 128H${W-90}Q${W-88} 168 ${W-50} 170V${H-170}Q${W-88} ${H-168} ${W-90} ${H-128}H${W-140}Q${W/2} ${H-20} 140 ${H-128}H90Q88 ${H-168} 50 ${H-170}Z`;
+const wrap=(t,n)=>t.split(' ').reduce((a,w)=>{const l=a.at(-1);l&&(l+' '+w).length<=n?a[a.length-1]=l+' '+w:a.push(w);return a},[]);
+// far = the board on the table (names only); wide = opened on a laptop; tall = opened on a phone
+const cards={far:{W:620,H:880,top:330},wide:{W:1240,H:880,top:318,size:29,line:20.5,chars:110},tall:{W:620,H:1240,top:322,size:26,line:21,chars:37}};
+const card2=kind=>{const {W,H,top,size=27,line,chars}=cards[kind], c=W/2, p=plaque(W,H), far=kind==='far', inset=(x,y)=>`translate(${c} ${H/2}) scale(${1-x/W} ${1-y/H}) translate(${-c} ${-H/2})`; let y=top; return `<defs><pattern id="check" width="124" height="124" patternUnits="userSpaceOnUse"><rect width="124" height="124" fill="#f4efe6"/><g fill="#c21f26" fill-opacity=".55"><path d="M0 0h62v124h-62zM0 0h124v62h-124z"/></g><g fill="#a3141b" fill-opacity=".75"><path d="M88 0h9v124h-9zM0 88h124v9h-124z"/></g><g fill="#fff" fill-opacity=".45"><path d="M8 0h3v124h-3zM51 0h3v124h-3zM0 8h124v3h-124zM0 51h124v3h-124z"/></g></pattern>
+    <pattern id="lattice" width="17" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><path d="M0 0H17M0 0V17" stroke="#d9b9a0" stroke-width=".9" stroke-opacity=".55"/></pattern>
+    <filter id="wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
+  <rect width="${W}" height="${H}" fill="url(#check)"/>
+  <path d="${p}" fill="#f5ecd8" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="${p}" fill="url(#lattice)"/>
+  <g fill="none" stroke="#ab4a43"><path d="${p}" stroke-width="6" transform="${inset(20,20)}"/><path d="${p}" stroke-width="2.6" transform="${inset(53,51)}"/></g>
+  <g filter="url(#wobble)" fill="none" stroke="#a8322f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(${c-310} 0)"><g transform="translate(310 146) scale(.92)"><path d="M-70 8Q0 24 70 8Q58 34 24 36H-24Q-58 34-70 8z"/><path d="M-54 10C-58-6-40-18-26-12-20-30 6-34 16-20 34-28 54-10 52 10M-42 11C-44-4-20-10-14 4-10 14-28 14-26 4-22-14 8-18 12-2 14 12-6 12-4 1 0-16 32-16 34 0 34 12 18 11 20 2M-26-12C-14-18 0-10 2-4M16-20C6-20-2-14-4-8"/><path fill="#a8322f" d="M-2-26C-16-28-18-40-14-42-4-42 0-34-2-26 2-38 12-42 18-38 16-28 8-24-2-26z"/></g>
+    ${heart(196,150,1,-14)}${spark(222,118,.8)}${heart(424,146,1.1,12,'#a8322f')}${spark(398,112,.9)}
+    ${star(128,226,1.1,8)}${spark(166,254,.8)}${star(492,226,1.1,-10)}${spark(456,258,.8)}${heart(116,300,.8,10)}${heart(506,300,.8,-12)}</g>
+    ${kind==='wide'?star(130,300,1.1,10)+spark(1090,290,1.2)+heart(1112,340,.9,12)+spark(150,350,1):''}
+    <g transform="translate(${kind==='wide'?168:160} ${H-190}) rotate(-10)"><path d="M-34-22Q0-46 34-22L2 42z"/><path d="M-31-13Q0-34 30-13"/><circle cx="-9" cy="-9" r="6"/><circle cx="12" cy="-5" r="5"/><circle cx="1" cy="13" r="5"/></g>
+    ${far?`<g transform="translate(${c} ${H-176})"><path d="M-40-14v34q1 17 17 17h46q16 0 17-17v-34zM-50-14h100M-40 0q-15-2-14 9M40 0q15-2 14 9M-34-17q34-22 68 0M-4-28q4-9 8 0"/><path d="M-20-36q-7-8 0-15M22-36q-7-8 0-15"/>${heart(0,12,.75)}</g>`:''}
+    <g transform="translate(${W-(kind==='wide'?168:160)} ${H-186}) rotate(5)"><path d="M-40 6L22-34 40 2zM-40 6V24L40 20V2M-40 13q8 9 14 0 7 9 14-1 7 9 14-1 7 9 14-1 6 8 12-1 6 7 12-1"/><path d="M-6-8l3 1M10-16l3 1M12-3l3 1"/></g>
+    ${kind==='wide'?'':heart(c-48,H-116,.6,-12)+heart(c+48,H-116,.6,12)}
+  </g>
+  <g fill="#a8322f" text-anchor="middle" font-family="Architects Daughter,Caveat,cursive"><g filter="url(#wobble)"><text x="${c-4}" y="258" font-family="Caveat Brush,Caveat,cursive" font-size="104" transform="rotate(-6 ${c-4} 240)">menu</text></g>
+  ${menu.map(([n,d,l],i)=>{
+    const parts=kind==='wide'?[n]:wrap(n,27), at=y+(parts.length-1)*(size+3), name=parts.map((t,q)=>hand(t,c,y+q*(size+3),size,i+1)).join(''), rows=far?[]:wrap(d,chars), ly=at+rows.length*(line+5)+30;
+    y=far?at+(parts.length>1?56:58):(l.length?ly:ly-30)+(kind==='wide'?42:44);
+    return `<g transform="rotate(${[-.5,.4,-.4,.5,-.4][i]} ${c} ${at})">${!far&&l.length?`<a class="name" href="${l[0][1]}" target="_blank" rel="noopener">${name}</a>`:name}${rows.map((r,k)=>`<text x="${c}" y="${at+(k+1)*(line+5)+2}" font-size="${line}" fill="#6b4a3c">${r}</text>`).join('')}${far?'':`<text x="${c}" y="${ly}" font-size="21">${l.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener"><tspan>${t}</tspan></a>`).join('<tspan dx="16"> </tspan>')}</text>`}</g>`}).join('')}</g>`};
+function serve(){
+  const kind=innerWidth<innerHeight?'tall':'wide', {W,H}=cards[kind];
+  big.innerHTML=`<div class="spread menu" style="aspect-ratio:${W}/${H};width:min(92vw,${(kind==='tall'?74:85)*W/H}vh)"><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Menu">${card2(kind)}</svg></div>`;
+  big.hidden=false;
+}
+const single=()=>innerWidth<innerHeight; // phones show one poem page at a time
+const viewOf=(kind,n)=>{ // what the open book shows at page n
+  const p=leaves[kind](), step=kind==='poems'?1:2; n=Math.max(0,Math.min(n,p.length-1)); const pages=step===1?p[n]:[p[n],p[n+1]||''];
+  const turn=(to,sign,side)=>`<button class="turn ${side}" data-kind="${kind}" data-turn="${to}" aria-label="${side==='prev'?'Previous':'Next'} page">${sign}</button>`;
+  return {n, pages, extras:(pages.fold>=0&&pages.length===2?pressed(pages.fold,'p-fold'):'')+(n?turn(n-step,'←','prev'):'')+(n+step<p.length?turn(n+step,'→','next'):'')};
+};
+const sheet=h=>`<section${h.startsWith('<svg')?' class="art"':''}>${h}</section>`;
+function leaf(kind,n,calm){ // open a book at page n
+  const v=viewOf(kind,n), art=v.pages[0].startsWith('<svg');
+  big.innerHTML=`<div class="spread ${kind}${v.pages.length===1?' one':''}${art?' cover':''}" data-kind="${kind}" data-n="${v.n}"${calm?' style="animation:none"':''}>${v.pages.map(sheet).join('')}${v.extras}</div>`;
+  big.hidden=false;
+}
+function boot(){ // opens the laptop: no network up here, so the dragon runs
+  const tall=single(), W=tall?400:780, H=tall?300:270, ground=H-34, P=3, X=tall?26:54;
+  big.innerHTML=`<div class="laptop"><div class="screen"><h2>no network connection,</h2><h3>mountoon area</h3><canvas tabindex="0" role="img" aria-label="Dragon game. Press space or tap to jump."></canvas><p>${matchMedia('(pointer:coarse)').matches?'Tap':'Press space, or click,'} to jump</p></div><div class="deck"></div></div>`;
+  big.hidden=false;
+  const box=big.querySelector('.laptop'), cv=box.querySelector('canvas'), c=cv.getContext('2d'), k=Math.min(3,Math.max(2,devicePixelRatio||1));
+  cv.width=W*k; cv.height=H*k; cv.style.aspectRatio=W+'/'+H; c.scale(k,k); cv.focus({preventScroll:true});
+  let best=0; try{best=+localStorage.dragonBest||0}catch{}
+  const top=tall?500:760, g={}, R=(a,b)=>a+Math.random()*(b-a);
+  const reset=()=>Object.assign(g,{on:false,over:false,y:0,v:0,t:0,score:0,speed:tall?250:330,things:[],next:1.5,far:g.far||0,puff:0,died:0});
+  reset(); cv.game=g;
+  const art=(rows,x,y,p)=>rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const f=dye[r[i]];if(f){c.fillStyle=f;c.fillRect(x+i*p,y+j*p,p+.3,p+.3)}}});
+  const pine=(x,w,h)=>{c.fillStyle='#8a6a4a';c.fillRect(x+w/2-3,ground-8,6,10);for(let i=0;i<3;i++){const a=w*(1-.24*(2-i)), y=ground-7-(2-i)*h*.27;c.fillStyle=i%2?'#6f9a7c':'#7fa98b';for(let j=0;j<5;j++){const q=a*(j+1)/5;c.fillRect(Math.round(x+w/2-q/2),Math.round(y-(5-j)*h*.085),Math.round(q),Math.ceil(h*.09))}}};
+  const rock=(x,w,h)=>{c.fillStyle='#a69c90';c.fillRect(x+4,ground-h,w-10,h);c.fillRect(x,ground-h*.6,w,h*.6);c.fillStyle='#c5bcb0';c.fillRect(x+7,ground-h+3,w*.35,4);c.fillStyle='#fff';c.fillRect(x+4,ground-h-3,w-10,4)};
+  const bird=(x,y)=>{c.fillStyle='#8b83a8';c.fillRect(x+8,y+8,20,6);c.fillRect(x,y+6,9,5);c.fillRect(x+27,y+10,7,3);Math.floor(g.t*7)%2?c.fillRect(x+13,y-2,8,11):c.fillRect(x+13,y+12,8,10)};
+  const text=(t,x,y,size,al='center')=>{c.fillStyle='#6d665b';c.font=`700 ${size}px "Courier Prime",monospace`;c.textAlign=al;c.fillText(t,x,y)};
+  const jump=()=>{if(g.over){if(performance.now()-g.died>450){reset();g.on=true}return} if(!g.on)g.on=true; if(g.y===0)g.v=tall?760:800};
+  const drop=()=>{if(g.v>330)g.v=330}; // a short press is a short hop
+  function draw(){
+    c.fillStyle='#fdfaf2';c.fillRect(0,0,W,H);
+    for(const [m,h,f,n] of [[.05,92,'#dfe5f1',210],[.12,54,'#e4ede2',150]]){const o=-(g.far*m%n);for(let i=-1;i<W/n+2;i++){const x=o+i*n;c.fillStyle=f;c.beginPath();c.moveTo(x-n*.2,ground);c.lineTo(x+n*.5,ground-h);c.lineTo(x+n*1.2,ground);c.fill();if(h>60){c.fillStyle='#fff';c.beginPath();c.moveTo(x+n*.5,ground-h);c.lineTo(x+n*.36,ground-h*.8);c.lineTo(x+n*.45,ground-h*.84);c.lineTo(x+n*.52,ground-h*.76);c.lineTo(x+n*.64,ground-h*.8);c.fill()}}}
+    c.fillStyle='#e8e6e0';for(let i=0;i<3;i++){const x=W+60-((g.far*.09+i*W*.42)%(W+120));c.fillRect(x-20,46+i*17,46,8);c.fillRect(x-8,39+i*17,24,8)}
+    c.fillStyle='#8d8577';c.fillRect(0,ground,W,2);for(let i=0;i<W/34+1;i++){const x=i*34-g.far%34, a=Math.floor((g.far+i*34)/34);c.fillRect(x+(a*13%20),ground+8+(a*7%14),3+a%4*2,2)}
+    for(const o of g.things)o.kind==='pine'?pine(o.x,o.w,o.h):o.kind==='rock'?rock(o.x,o.w,o.h):bird(o.x,ground-o.up-o.h);
+    const legs=g.y>0||!g.on||g.over?0:1+Math.floor(g.t*11)%2, y=ground+2-18*P-g.y;
+    art(dragonBody.concat(dragonLegs[legs]),X,y,P);
+    if(g.puff>0)art(['.YY..','YFFFY','.YFFF','YFF..'],X+21*P,y+2*P,P);
+    text((best?'HI '+String(best).padStart(5,'0')+'  ':'')+String(Math.floor(g.score)).padStart(5,'0'),W-14,24,17,'right');
+    if(g.over){text('G A M E  O V E R',W/2,H*.36,23);text(tall?'tap to try again':'space or click to try again',W/2,H*.36+25,15)}
+  }
+  function step(dt){
+    if(!g.on||g.over)return;
+    g.t+=dt; g.speed=Math.min(top,g.speed+7*dt); g.far+=g.speed*dt; g.puff-=dt;
+    const was=Math.floor(g.score/100); g.score+=dt*10; if(Math.floor(g.score/100)>was)g.puff=.7;
+    g.y+=g.v*dt; g.v-=2350*dt; if(g.y<=0){g.y=0;g.v=0}
+    if((g.next-=dt)<=0){
+      const r=Math.random(), kind=g.score>120&&r>.8?'bird':r>.5?'rock':'pine';
+      g.things.push(kind==='pine'?{kind,x:W+10,w:R(30,38),h:R(46,62)}:kind==='rock'?{kind,x:W+10,w:R(32,50),h:R(20,30)}:{kind,x:W+10,w:34,h:20,up:Math.random()<.5?14:82});
+      g.next=R(.95,1.9)*(g.speed<400?1.1:1);
+    }
+    for(const o of g.things)o.x-=g.speed*dt*(o.kind==='bird'?1.12:1);
+    g.things=g.things.filter(o=>o.x>-70);
+    for(const o of g.things){const low=o.up||0; // a forgiving touch: only the dragon's middle counts
+      if(o.x+o.w-7>X+5*P&&o.x+7<X+16*P&&g.y<low+o.h-7&&g.y+15*P>low+4){g.over=true;g.died=performance.now();if(g.score>best){best=Math.floor(g.score);try{localStorage.dragonBest=best}catch{}}}}
+  }
+  let last=0;
+  const tick=now=>{if(!cv.isConnected||big.hidden){removeEventListener('keydown',key,true);removeEventListener('keyup',up,true);return} step(Math.min(.033,(now-last)/1000));last=now;draw();requestAnimationFrame(tick)};
+  const mine=e=>e.code==='Space'||e.code==='ArrowUp';
+  const key=e=>{if(mine(e)&&!big.hidden){e.preventDefault();e.stopPropagation();if(!e.repeat)jump()}}, up=e=>{if(mine(e))drop()};
+  addEventListener('keydown',key,true); addEventListener('keyup',up,true);
+  box.onpointerdown=e=>{e.preventDefault();jump()}; box.onpointerup=drop;
+  if(!still)setTimeout(()=>{if(cv.isConnected&&!big.hidden)g.on=true},1900); // read the message first, then off it goes
+  requestAnimationFrame(t=>{last=t;tick(t)});
+}
+let upright=single(); // a phone turned sideways, or a resized window, gets the book laid out afresh
+addEventListener('resize',()=>{if(single()===upright)return;upright=single();const b=big.querySelector('.spread[data-n]');if(b&&!big.hidden){settle?.();const now=big.querySelector('.spread[data-n]');leaf(now.dataset.kind,+now.dataset.n,true)}});
+let settle=null; // finishes a page that is still turning
+function flip(kind,to){ // the right page turns over the fold; going back, it returns
+  settle?.();
+  let book=big.querySelector('.spread'); const from=+book.dataset.n;
+  if(still)return leaf(kind,to);
+  const A=viewOf(kind,from), B=viewOf(kind,to), fwd=to>from, f=document.createElement('div'), time=680;
+  const whole=single(), opening=!whole&&A.pages.length!==B.pages.length;
+  const under=()=>[...book.children].filter(e=>e.tagName==='SECTION');
+  const swap=(old,h)=>{const t=document.createElement('template');t.innerHTML=sheet(h);old.replaceWith(t.content)};
+  f.className='flip'+(whole?' whole':'');
+  if(whole){ // phone: the page itself turns away
+    f.innerHTML=(fwd?A:B).pages.map(sheet).join('');
+    if(fwd)under().forEach((e,i)=>swap(e,B.pages[i]));
+  }else if(opening){ // the cover
+    if(fwd){leaf(kind,to,true);book=big.querySelector('.spread')}
+    const inside=fwd?B:A;
+    f.innerHTML=sheet(inside.pages[0])+sheet((fwd?A:B).pages[0]);
+    book.classList.add('opening');
+    book.animate([{transform:'translateX(-25%)'},{transform:'none'}],{duration:time,easing:'ease-in-out',direction:fwd?'normal':'reverse',fill:'both'});
+  }else{
+    f.innerHTML=fwd?sheet(B.pages[0])+sheet(A.pages[1]):sheet(A.pages[0])+sheet(B.pages[1]);
+    const u=under(); fwd?swap(u[1],B.pages[1]):swap(u[0],B.pages[0]);
+  }
+  book.append(f);
+  f.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],{duration:time,easing:'cubic-bezier(.45,.05,.35,1)',direction:fwd?'normal':'reverse',fill:'both'});
+  const timer=setTimeout(()=>settle?.(),time);
+  settle=()=>{clearTimeout(timer);settle=null;if(big.hidden||!book.isConnected)return;
+    if(opening)return leaf(kind,to,true);
+    const u=under(), faces=[...f.children];
+    if(whole){if(!fwd)u.forEach((e,i)=>e.replaceWith(faces[i]))}
+    else fwd?u[0].replaceWith(faces[0]):u[1].replaceWith(faces[1]);
+    f.remove(); book.querySelectorAll('.turn,.p-fold').forEach(e=>e.remove());
+    book.insertAdjacentHTML('beforeend',B.extras); book.dataset.n=to;
+    book.querySelectorAll('video').forEach(v=>{v.muted=true;v.play().catch(()=>{})})};
+}
+
+const admire="The view is great, isn't it? Choose a room to get to know me better."; // once someone picks the aangan on the map
+let room, busy=false, timer, opener;
+const say=(text,ms=0)=>{clearTimeout(timer);sub.textContent=text;if(ms)timer=setTimeout(rest,ms)}, rest=()=>say(rooms[room].say);
+const scrollTo_=x=>view.scrollLeft=x/1672*wall.offsetWidth-view.clientWidth/2;
+function show(name){
+  room=name; const r=rooms[name];
+  wall.innerHTML=r.body(); document.body.dataset.room=name; delete document.body.dataset.storm; if(name==='vibes')vibes(); if(arrows[name])wall.firstElementChild.insertAdjacentHTML('beforeend',point(arrows[name])); $('back').textContent=r.back; mark(name); big.hidden=true;
+  scrollTo_(innerWidth<innerHeight?({study:470}[name]||r.centre):r.centre);
+  say(r.say); clearTimeout(opener);
+  if(name==='courtyard'&&r.say!==admire)opener=setTimeout(()=>{if(room==='courtyard'&&!busy&&big.hidden)unfold(true)},900); // a look at the aangan first, then the map
+  history.replaceState(null,'','#'+name); dispatchEvent(new CustomEvent('room',{detail:name}));
+}
+// places on the illustrated map: box around the drawing, then the middle of its name strip
+const plan=[['balcony','Balcony',410,16,440,330,624,302],['library','Library',36,325,300,382,192,671],['courtyard','Aangan',368,352,484,398,614,716],['kitchen','Kitchen',893,333,328,374,1053,671],
+  ['study','Study',790,784,442,400,1002,1148]];
+$('map').innerHTML=`<svg viewBox="0 0 1254 1254"><image href="assets/ap-map.webp" width="1254" height="1254"/>
+  ${plan.map(([k,t,x,y,w,h,tx,ty])=>`<g data-go="${k}" ${soon[k]?'class="later"':''} tabindex="0" role="button" aria-label="${names[k].join(' ')}${soon[k]?', coming soon':''}"><rect class="room" x="${x}" y="${y}" width="${w}" height="${h}" rx="44"/>${[...names[k],...(soon[k]?['soon']:[])].map((l,i,all)=>`<text ${l==='soon'?'class="line"':''} x="${tx}" y="${ty+(all.length>1?i*40-14:0)}">${l}</text>`).join('')}</g>`).join('')}
+  <g id="here"><circle r="25" fill="#ff8a1f"/><circle r="12" fill="#fff"/></g></svg>`;
+function mark(name){
+  const [at,,,,,,tx,ty]=plan.find(p=>p[0]===(rooms[name].from||name)), aside=names[at][0].length>15?174:146; // clear of a longer name
+  // a hidden room shows as the room it hides in
+  $('here').setAttribute('transform',`translate(${tx-aside} ${ty})`);
+  $('dot').style.left=tx/12.54+'%'; $('dot').style.top=(ty-150)/12.54+'%';
+  document.querySelectorAll('#map [data-go]').forEach(g=>g.classList.toggle('here',g.dataset.go===name));
+}
+const unfold=on=>{$('map').classList.toggle('open',on);$('mapbtn').setAttribute('aria-expanded',on)};
+$('mapbtn').onclick=()=>{if(!busy){unfold(true);say('Where do you want to go?')}};
+
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches, flock=$('birds'), bluebird=new Image();
+// four wing positions side by side on green: clear the green, then step through them
+bluebird.onload=()=>{const c=Object.assign(document.createElement('canvas'),{width:2172,height:420}), g=c.getContext('2d'); g.drawImage(bluebird,0,-150);
+  const d=g.getImageData(0,0,2172,420), p=d.data;
+  for(let i=0;i<p.length;i+=4){const m=Math.max(p[i],p[i+2]), green=p[i+1]-m; if(green>4){p[i+3]=Math.max(0,255-(green-4)*4);p[i+1]=m}}
+  g.putImageData(d,0,0);
+  for(let i=0;i<2;i++){const b=document.createElement('div'),f=document.createElement('i'),k=c.cloneNode();k.getContext('2d').drawImage(c,0,0);f.append(k);b.append(f);flock.append(b)}};
+bluebird.src='assets/ap-bird-fly.webp';
+function fly([x0,y0,s0],[x1,y1,s1],ms,fade){ // both birds along a soft arc, the second a little behind
+  const flip=x1<x0?-1:1;
+  [...flock.children].forEach((b,i)=>{
+    const steps=[...Array(17)].map((_,n)=>{const t=n/16, s=(s0+(s1-s0)*t)*(i?.8:1), lift=Math.sin(Math.PI*t)*innerHeight*.12;
+      const x=x0+(x1-x0)*t-flip*i*innerHeight*.24*s, y=y0+(y1-y0)*t-lift+i*innerHeight*.13*s;
+      return {transform:`translate(${x}px,${y}px) translate(-50%,-50%) scale(${flip*s},${s})`,opacity:fade==='in'?Math.min(1,t*5):t>.93?0:1}});
+    b.animate(steps,{duration:ms,delay:i*90,easing:'ease-in-out',fill:'backwards'});
+  });
+}
+function slip(name){ // through the red button: a quick dip to dark, and we are somewhere else
+  if(busy)return; busy=true; const v=document.createElement('div'); v.className='dip'; document.body.append(v);
+  const f=v.animate([{opacity:0},{opacity:1}],{duration:still?1:260,fill:'forwards'});
+  setTimeout(()=>{show(name);busy=false;v.animate([{opacity:1},{opacity:0}],{duration:still?1:380,fill:'forwards'});setTimeout(()=>v.remove(),400)},still?10:280);
+}
+function glide(name){ // the birds fly to the doorway, the view follows them, then we arrive
+  if(busy||name===room)return; busy=true; say('',0); unfold(false); mark(name);
+  const arrive=()=>{wall.style.transition='none';wall.classList.remove('in');wall.style.opacity=0;show(name);
+    void wall.offsetWidth;wall.style.transition='';wall.style.opacity='';busy=false;
+    if(!calm)fly([innerWidth*.42,innerHeight*.5,.45],[innerWidth*1.15,innerHeight*.12,.9],1200,'in')};
+  if(calm){arrive();return}
+  const door=wall.querySelector(`[data-go=${name}]`), b=door?door.getBBox():{x:736,y:300,width:200,height:200};
+  const fx=(b.x+b.width/2)/1672, fy=(b.y+b.height/2)/941, W=wall.offsetWidth;
+  const left=Math.max(0,Math.min(W-view.clientWidth,fx*W-view.clientWidth/2));
+  view.scrollTo({left,behavior:'smooth'});
+  const x=fx*W-left, y=fy*wall.offsetHeight-view.scrollTop;
+  wall.style.transformOrigin=`${fx*100}% ${fy*100}%`;
+  fly([x>innerWidth/2+5?-innerWidth*.1:innerWidth*1.1,innerHeight*.8,1.1],[x,y,.16],1050);
+  setTimeout(()=>wall.classList.add('in'),480);
+  setTimeout(arrive,1000);
+}
+function open(el){
+  const go=el.dataset.go, i=el.dataset.book, j=jobs[el.dataset.job], poster=el.dataset.poster;
+  if(j){const [,,w,h]=j.view.split(' '), [role,dates]=j.role.split(' · '), [from,to]=(dates||'').split(' – ');
+    big.innerHTML=`<div class="job"><svg class="item" viewBox="${j.view}" style="aspect-ratio:${w}/${h}" aria-hidden="true"><use href="#scene"/></svg>
+      <div class="tag"><svg class="string" viewBox="0 0 70 84" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><circle cx="35" cy="74" r="9" fill="#5a3f30" stroke="#d8a657" stroke-width="4"/><path d="M35 74C22 48 12 22 30 4M35 74C46 50 56 26 40 4" fill="none" stroke="#f3e3c0" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <div class="paper"><h2><img src="assets/logos/${j.logo}" alt="${j.name}" class="${j.logo.split('.')[0]}"></h2><h3>${role}</h3>
+        ${j.did.map(d=>`<p>${d}</p>`).join('')}
+        <div class="label"><div><span>${dates?`MFG. ${/\d/.test(from)?from:from+' '+to.split(' ')[1]}<br>EXP. ${to}`:'MFG. in progress'}</span>${j.did.length?'<span><b>MRP ₹₹</b><b>Inclusive of all learnings</b></span>':''}</div><div class="bars"></div></div></div></div></div>`;
+    big.hidden=false;say('',0);return}
+  if(poster){big.innerHTML=`<svg class="poster" viewBox="${poster} 186 178 246"><use href="#scene"/></svg>`;big.hidden=false;return}
+  if(i!==undefined){const [f,t]=books[i];big.innerHTML=`<img src="assets/books/${f}" alt="${t}">`;big.hidden=false}
+  else if(go==='menu')serve();
+  else if(go==='laptop')boot();
+  else if(go==='storm')storm();
+  else if(go==='poems'||go==='journal')leaf(go,0);
+  else if(go==='vibes')slip(go);
+  else if(soon[go])say(soon[go],4000);
+  else if(go){if(go==='courtyard'){rooms.courtyard.say=admire;clearTimeout(opener);if(room===go){unfold(false);rest();return}} glide(go)}
+}
+const close=()=>{if(!big.hidden){big.hidden=true;rest()}};
+$('map').onclick=e=>{const el=e.target.closest('[data-go]');if(!el||el.dataset.go===room&&room!=='courtyard'){unfold(false);rest()}else open(el)};
+wall.onclick=e=>{const el=e.target.closest('[data-go],[data-book],[data-job],[data-poster]');if(el)open(el)};
+addEventListener('keydown',e=>{if(e.key==='Escape'){close();if($('map').classList.contains('open')){unfold(false);rest()}}else if((e.key==='Enter'||e.key===' ')&&e.target.matches('.polaroid')){e.preventDefault();e.target.click()}else if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-go],[data-book],[data-job],[data-poster]')){e.preventDefault();open(e.target)}});
+big.onclick=e=>{const t=e.target.closest('[data-turn]'), z=big.querySelector('.zoomed'), f=e.target.closest('.polaroid');if(z)z.remove();else if(f)enlarge(f);else if(t){const side=t.classList.contains('prev')?'.prev':'.next';settle?.();const now=big.querySelector('.turn'+side);if(now)flip(now.dataset.kind,+now.dataset.turn)}else if(!e.target.closest('.spread,.laptop'))close()};
+// out of the house from any room; the hidden room goes back to its balcony, and anything open just closes
+$('back').onclick=()=>{if(!big.hidden){close();return} if(busy)return; const from=rooms[room].from; if(from)show(from);else location.href='index.html'};
+new MutationObserver(()=>$('back').textContent=big.hidden?rooms[room].back:'← Back').observe(big,{attributes:true,attributeFilter:['hidden']});
+show(rooms[location.hash.slice(1)]?location.hash.slice(1):'courtyard');
+onload=()=>['ap-courtyard2','ap-study','ap-balcony','ap-kitchen-blue','ap-den'].forEach(f=>new Image().src=`assets/${f}.webp`); // so rooms are ready when the birds arrive
+</script>
+<script src="letter.js"></script>
+<script src="music.js"></script>
+<script src="goodbye.js"></script>
+</body>
+</html>
