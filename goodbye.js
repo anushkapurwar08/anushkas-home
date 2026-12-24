@@ -1,6 +1,7 @@
-// Once all four rooms have been seen, Anushka comes in, waves and says let's connect. Once per visit.
+// Once all four rooms have been seen, "finish the tour" brings Anushka in to wave and say let's connect.
+// She never comes by herself, so nobody is interrupted; stepping outside for the first time also says goodbye.
 (()=>{
-  const all=['library','study','kitchen','balcony'], linger=20000;
+  const all=['library','study','kitchen','balcony'];
   const get=k=>{try{return sessionStorage.getItem(k)}catch{return null}}, put=(k,v)=>{try{sessionStorage.setItem(k,v)}catch{}};
   const seen=new Set((get('roomsSeen')||'').split(',').filter(Boolean));
   const css=document.createElement('style');
@@ -18,7 +19,7 @@
   @media (max-aspect-ratio:1/1){#bye{flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:12px;background:rgba(48,30,20,.6)}#bye canvas{height:52vh}#bye .talk{align-self:auto;padding:0 12px;font-size:min(5.4vw,34px)}#bye h2{font-size:clamp(38px,12vw,64px)}#bye .talk svg{width:64px;margin:0 auto 4px}}
   @media (prefers-reduced-motion:reduce){#bye,#bye *{animation:none!important}}`;
   document.head.append(css);
-  let frames=null, asked=false, up=null, timer;
+  let frames=null, asked=false, up=null;
   const ready=()=>{ // fetch the two waving pictures and clear the green behind her
     if(asked)return; asked=true; const img=new Image();
     img.onload=()=>{frames=[215,849].map(x=>{const c=Object.assign(document.createElement('canvas'),{width:420,height:1024}), g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,-x,0);
@@ -26,7 +27,7 @@
     img.src='assets/ap-wave.webp'};
   const due=()=>all.every(r=>seen.has(r))&&get('saidBye')!=='1'&&!!frames&&!up;
   function wave(then){
-    put('saidBye','1'); $('next').hidden=true; clearTimeout(timer); const back=document.activeElement;
+    put('saidBye','1'); const back=document.activeElement;
     const b=document.createElement('div'); b.id='bye'; b.setAttribute('role','dialog'); b.setAttribute('aria-label',"Thank you for coming in! Let's connect or keep exploring!");
     b.innerHTML=`<div class="talk"><p>Thank you for coming in!</p><h2>Let's connect</h2><button class="stay">or keep exploring!</button><svg viewBox="0 0 110 96" aria-hidden="true">${point(['#d4587f',[22,8,66,86]])}</svg><div class="links">${connectLinks()}</div></div><button class="shut" aria-label="Close">×</button>`;
     const c=Object.assign(document.createElement('canvas'),{width:420,height:1024}), g=c.getContext('2d'); c.setAttribute('aria-hidden','true'); b.prepend(c);
@@ -35,18 +36,13 @@
     const key=e=>{if(e.key==='Escape'){e.stopPropagation();shut()}}; addEventListener('keydown',key,true);
     b.onclick=e=>{if(!e.target.closest('a,h2,p'))shut()}; document.body.append(b); up=b; b.querySelector('.shut').focus({preventScroll:true});
   }
-  // she never interrupts: not while something is open, the map is out, or a letter is being read
-  const quiet=()=>big.hidden&&!busy&&!document.hidden&&!$('map').classList.contains('open')&&!post.busy()&&room!=='vibes';
-  function wait(ms){clearTimeout(timer); if(all.every(r=>seen.has(r))&&get('saidBye')!=='1')timer=setTimeout(()=>due()&&quiet()?wave():wait(3000),ms)}
-  function visit(name){if(all.includes(name)&&!seen.has(name)){seen.add(name);put('roomsSeen',[...seen].join(','))} if(seen.size>1)ready(); wait(linger)}
-  // the pink button: on to the next room not seen yet, and after the last one, goodbye; then the tour is over and the button goes
+  function visit(name){if(all.includes(name)&&!seen.has(name)){seen.add(name);put('roomsSeen',[...seen].join(','))} if(seen.size>1)ready()}
+  // the pink button: on to the next room not seen yet, and once all are seen it stays as "finish the tour"
   const next=$('next'), order=['study','kitchen','library','balcony'];
   const ahead=()=>{const i=order.indexOf(room), rest=[1,2,3].map(k=>order[(i+k)%4]); return rest.find(r=>!seen.has(r))};
-  const label=()=>{next.hidden=!order.includes(room)||get('saidBye')==='1'; next.textContent=ahead()?'next room →':'finish the tour →'};
+  const label=()=>{next.hidden=!order.includes(room); next.textContent=ahead()?'next room →':'finish the tour →'};
   next.onclick=async()=>{if(busy||up)return; const to=ahead(); if(to){glide(to);return} ready(); for(let i=0;i<40&&!frames;i++)await new Promise(r=>setTimeout(r,100)); if(frames&&!up)wave(label)};
   addEventListener('room',e=>{visit(e.detail);label()}); visit(room); label();
-  // or as they reach for the map or the way out, and then carry on to where they were going
-  const map=$('mapbtn').onclick, out=$('back').onclick;
-  $('mapbtn').onclick=()=>due()&&!busy?wave(map):map();
+  const out=$('back').onclick;
   $('back').onclick=()=>due()&&!busy&&big.hidden&&!rooms[room].from?wave(out):out();
 })();
