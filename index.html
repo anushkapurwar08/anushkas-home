@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anushka Purwar</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Architects+Daughter&family=Courier+Prime:ital,wght@1,700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#8d86c4 url(assets/sky.jpg) center 72%/cover;font-family:Georgia,serif;color:#3f2f55}
+#stage{position:fixed;inset:0;width:100%;height:100%}
+.btn{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;border:0;background:#fffaf0e6;color:#3f2f55;font:700 21px 'Caveat',cursive;padding:5px 18px;border-radius:999px;cursor:pointer}
+#note{position:fixed;left:0;right:0;bottom:max(11vh,env(safe-area-inset-bottom));padding:0 14px;text-align:center;pointer-events:none;opacity:0;transition:opacity .35s;font:italic 700 clamp(22px,5vh,52px)/1.3 'Courier Prime','Courier New',monospace;color:#f6d365;-webkit-text-stroke:.16em #2b1a0c;paint-order:stroke fill;text-shadow:.09em .09em 0 #2b1a0c;filter:blur(.35px) sepia(.15)}
+#note.on{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Two birds unfurl a canvas in the sky, on which a mountain cottage is drawn, with Anushka standing on the path"></canvas>
+<p id="note" role="status"></p>
+<div id="veil" style="position:fixed;inset:0;background:#fbeabf;opacity:0;pointer-events:none"></div>
+<button class="btn" id="skip">Skip &rarr;</button>
+<button class="btn" id="replay" hidden>&#8635; Replay</button>
+<script src="water.js"></script>
+<script>
+const $=id=>document.getElementById(id), stage=$('stage'), ctx=stage.getContext('2d');
+const AW=1672, AH=941, END=16;
+const clamp=v=>Math.max(0,Math.min(1,v)), at=(t,a,b)=>clamp((t-a)/(b-a)), lerp=(a,b,k)=>a+(b-a)*k;
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const load=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(n);i.src='assets/'+n});
+
+/* clean the soft halo / stray fringe the image tool leaves around cut-outs */
+function cutout(img,sx,sy,sw,sh,fringe){
+  const c=make(sw,sh), g=c.getContext('2d'); g.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
+  const d=g.getImageData(0,0,sw,sh), p=d.data;
+  for(let i=3;i<p.length;i+=4) p[i]=p[i]<235?0:Math.min(255,(p[i]-235)*13);
+  for(let pass=0;pass<fringe;pass++){
+    const kill=[];
+    for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){
+      const i=(y*sw+x)*4; if(!p[i+3]) continue;
+      if(p[i-1]&&p[i+7]&&p[i-sw*4+3]&&p[i+sw*4+3]) continue;
+      const hi=Math.max(p[i],p[i+1],p[i+2]), lo=Math.min(p[i],p[i+1],p[i+2]);
+      if(lo>215 || (hi-lo)/hi>.75) kill.push(i+3);
+    }
+    kill.forEach(i=>p[i]=0);
+  }
+  g.putImageData(d,0,0); return c;
+}
+
+/* ---- brush strokes that "draw" the pencil sketch, then wash in colour ---- */
+function zigzag(x,y,w,h,rows,t0,t1,size){
+  const pts=[];
+  for(let r=0;r<=rows;r++){const yy=y+h*r/rows, a=r%2?x+w:x, b=r%2?x:x+w;
+    for(let k=0;k<=14;k++) pts.push([lerp(a,b,k/14)+(rnd()-.5)*30, yy+(rnd()-.5)*34])}
+  return pts.map((p,i)=>({x:p[0],y:p[1],r:size,t:lerp(t0,t1,i/pts.length)}));
+}
+const pencilStrokes=[
+  ...zigzag(0,170,1672,200,3,6.2,7.3,75),      // mountains
+  ...zigzag(150,470,520,440,7,7.3,8.2,65),     // river + bridge
+  ...zigzag(720,330,480,260,5,8.2,9.2,55),     // cottage
+  ...zigzag(0,0,1672,941,9,9.2,10.3,95)];      // everything else
+const washes=[...Array(130)].map((_,i)=>{const gx=i%13,gy=Math.floor(i/13);
+  return {x:gx*139+rnd()*60,y:gy*104+rnd()*60,r:150,t:10.2+Math.hypot(gx*139-960,gy*104-480)/1100*1.5+rnd()*.15}}).sort((a,b)=>a.t-b.t);
+
+/* four steps seen from behind, painted on green: cut them out and take the green off the edges */
+function steps(img){
+  const fw=Math.floor(img.width/4);
+  return [0,1,2,3].map(n=>{const c=make(fw,img.height), g=c.getContext('2d'); g.drawImage(img,-n*fw,0); const d=g.getImageData(0,0,fw,img.height), p=d.data; let top=1e9, foot=0, sum=0, cnt=0;
+    for(let i=0;i<p.length;i+=4){const m=Math.max(p[i],p[i+2]), over=p[i+1]-m; if(over>12){p[i+3]=Math.round(255*clamp(1-(over-12)/70)); p[i+1]=m}
+      if(p[i+3]>200){const y=Math.floor(i/4/fw); if(y<top)top=y; if(y>foot)foot=y; if(y<top+90){sum+=i/4%fw;cnt++}}}
+    g.putImageData(d,0,0); return {c,foot,tall:foot-top,mid:sum/cnt}});
+}
+function layer(img,strokes,soft){
+  const mask=make(AW,AH), out=make(AW,AH), m=mask.getContext('2d'), o=out.getContext('2d'); let last=-1, n=0;
+  return t=>{
+    if(t<last){m.clearRect(0,0,AW,AH);n=0} const was=n; last=t;
+    while(n<strokes.length&&strokes[n].t<=t){const s=strokes[n++], g=m.createRadialGradient(s.x,s.y,s.r*soft,s.x,s.y,s.r);
+      g.addColorStop(0,'#000');g.addColorStop(1,'#0000');m.fillStyle=g;m.fillRect(s.x-s.r,s.y-s.r,2*s.r,2*s.r)}
+    if(n!==was||!n){o.globalCompositeOperation='source-over';o.clearRect(0,0,AW,AH);o.drawImage(img,0,0,AW,AH);o.globalCompositeOperation='destination-in';o.drawImage(mask,0,0)}
+    return out;
+  };
+}
+
+let A, drawPencil, drawColour, W, H, box, art=make(AW,AH), a=art.getContext('2d');
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  stage.width=W*d; stage.height=H*d; ctx.setTransform(d,0,0,d,0,0);
+  const top=Math.max(H*.12,70), room=H-top-Math.max(H*.1,70);
+  const w=W>H ? Math.min(W*.84,room*16/9) : W*.72;
+  const h=W>H ? w*9/16 : Math.min(room,w*1.15);
+  box={x:(W-w)/2, y:top+(room-h)/2, w, h};
+}
+
+/* where the painting ends up once the canvas fills the screen (on tall phones the real sky stays above and below) */
+function artRect(){const h=W>H?H:Math.min(H,W/.75); return {x:0,y:(H-h)*.45,w:W,h}}
+const mix=(p,q,k)=>({x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k),w:lerp(p.w,q.w,k),h:lerp(p.h,q.h,k)});
+/* which part of the painting the canvas shows: whole valley, then glide in to the cottage */
+function view(t,ratio){
+  const k=ease(at(t,12.8,14.8));
+  let h=Math.min(AH,AW/ratio), w=h*ratio; const z=lerp(1,ratio<1?1:1.35,k); w/=z; h/=z;
+  const cx=lerp(836,ratio<1?1180:1140,k), cy=lerp(470,590,k);
+  const g=going(), follow=ease(at(g,.4,2.6));
+  if(follow){const p=spot(g), n=lerp(1,ratio<1?.8:.62,ease(at(g,.4,WALK))), cx2=lerp(cx,p.x,follow*.85), cy2=lerp(cy,p.y-110*p.s,follow*.85); w*=n; h*=n;
+    return door(Math.max(0,Math.min(AW-w,cx2-w/2)),Math.max(0,Math.min(AH-h,cy2-h/2)),w,h,g)}
+  return {x:Math.max(0,Math.min(AW-w,cx-w/2)), y:Math.max(0,Math.min(AH-h,cy-h/2)), w, h};
+}
+function door(x,y,w,h,g){
+  const v={x,y,w,h}, f=ease(at(g,WALK-.1,WALK+1.1));
+  if(!f) return v;
+  const zw=lerp(v.w,v.w*.16,f), zh=lerp(v.h,v.h*.16,f);
+  return {x:lerp(v.x+v.w/2,DOOR.x,f)-zw/2, y:lerp(v.y+v.h/2,DOOR.y,f)-zh/2, w:zw, h:zh};
+}
+const SIGN={x:1440,y:630}, TALL=360, WALK=3.5; // WALK: seconds from the tap to the doorstep
+/* the path to the door, further away = smaller; she covers the same ground with every step */
+const PATH=(()=>{const k=[[1185,872],[1125,795],[1030,712],[952,655],[938,612],[985,580],[1030,563]], pts=[]; let d=0;
+  for(let i=0;i<k.length-1;i++)for(let j=0;j<20;j++){const t=j/20, c=n=>k[Math.max(0,Math.min(k.length-1,n))], q=a=>.5*(2*c(i)[a]+(c(i+1)[a]-c(i-1)[a])*t+(2*c(i-1)[a]-5*c(i)[a]+4*c(i+1)[a]-c(i+2)[a])*t*t+(3*c(i)[a]-c(i-1)[a]-3*c(i+1)[a]+c(i+2)[a])*t*t*t);
+    const x=q(0), y=q(1), s=lerp(.45,1,clamp((y-563)/309)), o=pts.at(-1); if(o)d+=Math.hypot(x-o.x,(y-o.y)*1.6)/s; pts.push({x,y,s,d})}
+  return pts})();
+function spot(g){const far=PATH.at(-1).d, want=far*at(g,.4,WALK); let i=PATH.findIndex(p=>p.d>=want); if(i<1)i=1; const p=PATH[i-1], q=PATH[i], k=clamp((want-p.d)/(q.d-p.d||1));
+  return {x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k),s:lerp(p.s,q.s,k),d:want,left:PATH[Math.min(i+4,PATH.length-1)].x<p.x}}
+let goAt=null; // when the door was tapped: she walks in, then the view follows her through
+const DOOR={x:1030,y:475};
+const going=()=>goAt===null?0:(performance.now()-goAt)/1000;
+
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function inked(img,colour){ // tint the arrow and give it a thin cream edge, as in the rooms
+  const dye=c=>{const m=make(img.width,img.height), g=m.getContext('2d'); g.drawImage(img,0,0); g.globalCompositeOperation='source-in'; g.fillStyle=c; g.fillRect(0,0,m.width,m.height); return m};
+  const out=make(img.width+40,img.height+40), g=out.getContext('2d'), edge=dye('#fffaf0');
+  for(let i=0;i<20;i++)g.drawImage(edge,20+Math.cos(i*Math.PI/10)*11,20+Math.sin(i*Math.PI/10)*11);
+  g.drawImage(dye(colour),20,20); return out}
+let settled=null, stream=null; // the finished painting, kept so it is not redrawn every frame, and its moving water
+function paintArt(t){
+  if(done&&settled){a.drawImage(settled,0,0);if(stream)stream(a)}
+  else{a.fillStyle='#fbf5e8'; a.fillRect(0,0,AW,AH);
+  if(t>=6.2){ a.drawImage(drawPencil(t),0,0); a.drawImage(drawColour(t),0,0) }
+  const door=at(t,12,13);
+  if(door>0){a.save();a.beginPath();a.ellipse(975,455,215,135,0,0,7);a.clip();a.globalAlpha=door;a.drawImage(A.door,0,0,AW,AH);a.restore()}
+  if(done){settled=make(AW,AH);settled.getContext('2d').drawImage(art,0,0);if(!calm)try{stream=river(settled)}catch(e){}}}
+  if(done&&goAt===null){const p=.16+.1*Math.sin(performance.now()/450), g=a.createRadialGradient(DOOR.x,DOOR.y,10,DOOR.x,DOOR.y,110);
+    g.addColorStop(0,`rgba(255,226,150,${p})`);g.addColorStop(1,'rgba(255,226,150,0)');a.fillStyle=g;a.fillRect(DOOR.x-110,DOOR.y-110,220,220)}
+  // the curly arrow from inside the house, pointing at the mailbox
+  if(A.point&&done&&goAt===null){const [x,y,X,Y]=[1234,478,1292,568], ang=Math.atan2(Y-y,X-x), k=Math.hypot(X-x,Y-y)/602, n=calm?0:2.5+2.5*Math.sin(performance.now()/350);
+    a.save();a.translate(x+Math.cos(ang)*n,y+Math.sin(ang)*n);a.rotate(ang);a.scale(k,k);a.rotate(-39.6*Math.PI/180);a.drawImage(A.point,-7-20,-45-20);a.restore()}
+  // the wooden board: name, plus an arrow pointing at the path
+  const sign=at(t,11.6,12.4);
+  if(sign>0){a.save();a.globalAlpha=sign;a.fillStyle=a.strokeStyle='#5f3f2f';a.textAlign='center';a.textBaseline='middle';
+    a.font="700 31px Caveat, cursive";a.fillText("Anushka's",SIGN.x,SIGN.y-13);a.fillText('Home',SIGN.x+15,SIGN.y+17);
+    a.lineWidth=3;a.lineCap=a.lineJoin='round';a.beginPath();a.moveTo(SIGN.x-16,SIGN.y+18);a.lineTo(SIGN.x-45,SIGN.y+18);
+    a.moveTo(SIGN.x-36,SIGN.y+11);a.lineTo(SIGN.x-45,SIGN.y+18);a.lineTo(SIGN.x-36,SIGN.y+25);a.stroke();a.restore()}
+  const me=ease(at(t,14,15));
+  if(me>0){const g=going(), p=spot(g), turn=at(g,0,.4), back=A.walk&&turn>.5, gone=1-at(g,WALK-.05,WALK+.45);
+    const stride=p.d/55, bob=g>.4&&g<WALK?Math.abs(Math.sin(stride*Math.PI/2))*7*p.s:0, h=TALL*p.s;
+    a.globalAlpha=me*.25*gone;a.fillStyle='#3b2c4a';a.beginPath();a.ellipse(p.x,p.y-6*p.s,56*p.s,9*p.s,0,0,7);a.fill();
+    a.globalAlpha=me*gone;a.save();a.translate(p.x,p.y-bob+(1-me)*20);
+    if(A.walk)a.scale(Math.max(.06,Math.abs(Math.cos(turn*Math.PI))),1); // she turns round before setting off
+    if(back){const f=A.walk[g>=WALK?1:Math.floor(stride)%4], k=h/f.tall; if(p.left)a.scale(-1,1); a.drawImage(f.c,-f.mid*k,-f.foot*k,f.c.width*k,f.c.height*k)}
+    else{const w=h*A.me.width/A.me.height;a.drawImage(A.me,-w/2,-h,w,h)}
+    a.restore();a.globalAlpha=1}
+}
+
+function paper(x,y,w,h){
+  ctx.save();ctx.shadowColor='rgba(45,25,80,.35)';ctx.shadowBlur=28;ctx.shadowOffsetY=14;ctx.fillStyle='#fbf5e8';ctx.fillRect(x,y,w,h);ctx.restore();
+}
+function roll(x,y,w,r){
+  const g=ctx.createLinearGradient(0,y-r,0,y+r);
+  [[0,'#e5d5b4'],[.3,'#fffdf4'],[.65,'#f1e5c9'],[1,'#c2aa80']].forEach(s=>g.addColorStop(...s));
+  ctx.save();ctx.shadowColor='rgba(45,25,80,.3)';ctx.shadowBlur=12;ctx.shadowOffsetY=6;ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x-10,y-r,w+20,r*2,r);ctx.fill();ctx.restore();
+}
+function ribbonLine(x1,y1,x2,y2,sag,width){
+  ctx.strokeStyle='#9a78c0';ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo((x1+x2)/2,Math.max(y1,y2)+sag,x2,y2);ctx.stroke();
+}
+function bird(img,bx,by,x,y,s,tilt){ // (x,y) is where the beak goes
+  ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.drawImage(img,-bx*s,-by*s,img.width*s,img.height*s);ctx.restore();
+}
+
+function render(t){
+  ctx.clearRect(0,0,W,H);
+  const grow=ease(at(t,4.8,6.2)), {x,y,w,h}=mix(box,artRect(),grow), r=Math.max(10,box.w*.018);
+  const m=6*(1-grow), dst=mix(box,artRect(),grow);
+  const fly=ease(at(t,0,2.6)), untie=ease(at(t,2.6,3.4)), open=ease(at(t,3.4,4.8));
+  const rw=lerp(Math.min(w*.55,520),w,open), rx=(W-rw)/2;
+  const top=lerp(H+120,y,fly)+(t<2.6?Math.sin(t*6)*10:0);
+  const bob=i=>Math.sin(t*3.2+i*2)*6;
+  const s=Math.max(.13,Math.min(.27,box.w/4200)); // bird size
+  const bl={x:rx-w*.015-lerp(0,6,open), y:top-h*.02+bob(0)}, br={x:rx+rw+w*.015, y:top-h*.02+bob(1)};
+
+  if(open>0){
+    const ph=h*open; paper(x+(w-rw)/2,top,rw,ph);
+    paintArt(t); const v=view(t,dst.w/dst.h);
+    ctx.save();ctx.beginPath();ctx.rect(rx+m,top+m,rw-2*m,Math.max(0,ph-2*m));ctx.clip();
+    const dy=top+dst.y-y;
+    ctx.drawImage(art,v.x,v.y,v.w,v.h,dst.x+m,dy+m,dst.w-2*m,dst.h-2*m);
+    // pencil tip follows the strokes
+    if(t>6.2&&t<10.3){const p=pencilStrokes.find(q=>q.t>=t);
+      if(p){const px=dst.x+(p.x-v.x)/v.w*dst.w, py=dy+(p.y-v.y)/v.h*dst.h, k=Math.max(.7,w/900);
+        ctx.translate(px,py);ctx.rotate(.65);ctx.scale(k,k);
+        const tri=(c,pts)=>{ctx.fillStyle=c;ctx.beginPath();pts.forEach((q,i)=>ctx[i?'lineTo':'moveTo'](...q));ctx.closePath();ctx.fill();ctx.stroke()};
+        ctx.strokeStyle='#4a3a4f';ctx.lineWidth=1.5;
+        tri('#f0d5ae',[[0,0],[-9,-24],[9,-24]]);tri('#b79ad9',[[-9,-24],[9,-24],[9,-120],[-9,-120]]);tri('#e7a7b8',[[-9,-120],[9,-120],[9,-136],[-9,-136]]);tri('#4a3a4f',[[0,0],[-3,-8],[3,-8]])}}
+    ctx.restore();
+  }
+  ctx.save();ctx.globalAlpha=1-grow; /* rolls and ribbons leave as the canvas fills the screen */
+  roll(rx,top,rw,r); roll(rx,top+Math.max(r*.9,h*open),rw,r);
+  // bow that holds the roll shut, then slips loose
+  if(untie<1&&t<3.4){ctx.globalAlpha=1-at(t,3.1,3.4);ctx.fillStyle='#7e5aa8';
+    ctx.fillRect(W/2-12,top-r-2,24,r*2.9+4);
+    ctx.beginPath();ctx.arc(W/2,top+r*.45,r*1.5,0,7);ctx.fill();ctx.strokeStyle='#e4d3f5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,top+r*.45,r,0,7);ctx.stroke();
+    ribbonLine(W/2,top,lerp(W/2-46,bl.x,untie),lerp(top+r*4,bl.y,untie),20,9);
+    ribbonLine(W/2,top,lerp(W/2+46,br.x,untie),lerp(top+r*4,br.y,untie),20,9);ctx.globalAlpha=1}
+  // ribbons from beaks to the canvas corners
+  ribbonLine(bl.x,bl.y,rx,top,10,5); ribbonLine(br.x,br.y,rx+rw,top,10,5);
+  const flap=Math.sin(t*7)*.05;
+  bird(A.birdL,570,310,bl.x,bl.y,s,flap); bird(A.birdR,12,312,br.x,br.y,s,-flap);
+  ctx.restore();
+
+  $('veil').style.opacity=at(going(),WALK+.5,WALK+1.1);
+  if(going()>WALK+1.2&&!left){left=true;location.href='house.html'}
+
+  // drifting petals once it is alive
+  const alive=at(t,12,13), now=performance.now()/1000;
+  for(let i=0;i<16&&alive>0;i++){const p=(now*(.025+i%4*.008)+i*.137)%1;
+    ctx.save();ctx.globalAlpha=alive*.8;ctx.translate(((i*.618)%1)*W+Math.sin(now+i)*30,p*(H+40)-20);ctx.rotate(now+i);
+    ctx.fillStyle=i%3?'#f3b6cc':'#cdb6ee';ctx.beginPath();ctx.ellipse(0,0,6,3.5,0,0,7);ctx.fill();ctx.restore()}
+}
+
+let now=0, start=null, done=false, left=false, posted=false; // posted: the bird has set off with the letter
+addEventListener('pageshow',()=>{goAt=null;left=false}); // coming back from inside the house
+function setDone(v){done=v;$('skip').hidden=v;$('replay').hidden=!v;if(v)try{localStorage.setItem('seenSkyIntro','1')}catch(e){}}
+function play(){note();post.close();posted=false;now=0;start=null;goAt=null;left=false;setDone(false)}
+$('skip').onclick=()=>{now=END;setDone(true)}; let replayed=false; $('replay').onclick=()=>{replayed=true;play()};
+addEventListener('comein',()=>{if(goAt===null){goAt=performance.now();$('replay').hidden=true}});
+const over=(e,x1,x2,y1,y2)=>{const d=artRect(), v=view(now,d.w/d.h), x=v.x+(e.clientX-d.x)/d.w*v.w, y=v.y+(e.clientY-d.y)/d.h*v.h;
+  return done&&goAt===null&&x>x1&&x<x2&&y>y1&&y<y2};
+const onDoor=e=>over(e,960,1100,385,585), onMail=e=>over(e,1225,1350,490,780);
+let hush; const note=t=>{clearTimeout(hush);if(t)$('note').textContent=t;$('note').classList.toggle('on',!!t);if(t)hush=setTimeout(note,4000)};
+stage.onclick=e=>{if(onDoor(e)){goAt=performance.now();$('replay').hidden=true;note()}else note(onMail(e)?'no mail check-ins, we are OOO!':'')}; // the mailbox is just a small surprise
+stage.onmousemove=e=>{stage.style.cursor=onDoor(e)||onMail(e)?'pointer':''};
+addEventListener('resize',resize);
+
+(async()=>{
+  try{
+    const [scene,pencil,door,me,birds]=await Promise.all(['ap-scene.webp','ap-pencil.webp','ap-door.webp','ap-me.webp','ap-birds2.webp'].map(load));
+    await document.fonts.load("700 40px Caveat").catch(()=>{});
+    const walk=await load('ap-walk.webp').then(steps).catch(()=>null);
+    const point=await load('arrow.png').then(i=>inked(i,'#d4587f')).catch(()=>null);
+    A={walk, point, door, me:cutout(me,170,20,690,1500,2), birdL:cutout(birds,40,40,585,600,7), birdR:cutout(birds,1540,30,575,640,7)};
+    drawPencil=layer(pencil,pencilStrokes,.55); drawColour=layer(scene,washes,.25);
+  }catch(e){document.body.insertAdjacentHTML('beforeend',`<p style="position:fixed;bottom:40%;width:100%;text-align:center">Missing picture: ${e.message||e}</p>`);return}
+  resize();
+  const seek=new URLSearchParams(location.search).get('t');
+  let seen=false;try{seen=!!localStorage.getItem('seenSkyIntro')}catch(e){}
+  if(seek!==null){now=+seek}else if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){now=END;setDone(true)}
+  requestAnimationFrame(function step(ts){
+    if(seek===null&&!done){start??=ts;now=(ts-start)/1000;if(now>=END){now=END;setDone(true)}}
+    if(done&&!posted&&seek===null){posted=true;if(post.read()&&!replayed)post.show();else setTimeout(()=>{if(done&&goAt===null)post.deliver()},250)}
+    render(now);requestAnimationFrame(step);
+  });
+})();
+</script>
+<script src="letter.js"></script>
+<script src="music.js"></script>
+</body>
+</html>
