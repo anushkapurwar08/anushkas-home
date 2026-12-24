@@ -25,7 +25,7 @@
     img.src='assets/ap-wave.webp'};
   const due=()=>all.every(r=>seen.has(r))&&get('saidBye')!=='1'&&!!frames&&!up;
   function wave(then){
-    put('saidBye','1'); clearTimeout(timer); const back=document.activeElement;
+    put('saidBye','1'); $('next').hidden=true; clearTimeout(timer); const back=document.activeElement;
     const b=document.createElement('div'); b.id='bye'; b.setAttribute('role','dialog'); b.setAttribute('aria-label',"Thank you for coming in! Let's connect");
     b.innerHTML=`<div class="talk"><p>Thank you for coming in!</p><h2>Let's connect</h2><svg viewBox="0 0 110 96" aria-hidden="true">${point(['#d4587f',[22,8,66,86]])}</svg><div class="links">${connectLinks()}</div></div><button class="shut" aria-label="Close">×</button>`;
     const c=Object.assign(document.createElement('canvas'),{width:420,height:1024}), g=c.getContext('2d'); c.setAttribute('aria-hidden','true'); b.prepend(c);
@@ -38,10 +38,10 @@
   const quiet=()=>big.hidden&&!busy&&!document.hidden&&!$('map').classList.contains('open')&&!post.busy()&&room!=='vibes';
   function wait(ms){clearTimeout(timer); if(all.every(r=>seen.has(r))&&get('saidBye')!=='1')timer=setTimeout(()=>due()&&quiet()?wave():wait(3000),ms)}
   function visit(name){if(all.includes(name)&&!seen.has(name)){seen.add(name);put('roomsSeen',[...seen].join(','))} if(seen.size>1)ready(); wait(linger)}
-  // the pink button: on to the next room not seen yet, and after the last one, goodbye
-  const next=$('next'), order=['study','kitchen','balcony','library'];
-  const ahead=()=>{const i=order.indexOf(room), rest=[1,2,3].map(k=>order[(i+k)%4]); return rest.find(r=>!seen.has(r))||(get('saidBye')==='1'?rest[0]:null)};
-  const label=()=>{next.hidden=!order.includes(room); next.textContent=ahead()?'next room →':'finish the tour →'};
+  // the pink button: on to the next room not seen yet, and after the last one, goodbye; then the tour is over and the button goes
+  const next=$('next'), order=['study','kitchen','library','balcony'];
+  const ahead=()=>{const i=order.indexOf(room), rest=[1,2,3].map(k=>order[(i+k)%4]); return rest.find(r=>!seen.has(r))};
+  const label=()=>{next.hidden=!order.includes(room)||get('saidBye')==='1'; next.textContent=ahead()?'next room →':'finish the tour →'};
   next.onclick=async()=>{if(busy||up)return; const to=ahead(); if(to){glide(to);return} ready(); for(let i=0;i<40&&!frames;i++)await new Promise(r=>setTimeout(r,100)); if(frames&&!up)wave(label)};
   addEventListener('room',e=>{visit(e.detail);label()}); visit(room); label();
   // or as they reach for the map or the way out, and then carry on to where they were going
